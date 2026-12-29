@@ -32,6 +32,8 @@ export default defineConfig({
   ],
   build: {
     target: 'es2022',
+    // Three.js + bloom post-processing live in one ~670 kB chunk (~171 kB gzip).
+    chunkSizeWarningLimit: 800,
     sourcemap: false,
   },
 });

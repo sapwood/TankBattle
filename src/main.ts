@@ -9,7 +9,6 @@ import './styles.css';
 import { AudioEngine } from './game/audio';
 import { InputManager } from './game/input';
 import { LEVELS } from './game/levels';
-import { Renderer2D } from './game/renderer';
 import {
   loadSave,
   persistSave,
@@ -21,6 +20,7 @@ import {
 } from './game/save';
 import { GameSim } from './game/simulation';
 import type { SimEvent } from './game/types';
+import { Renderer3D } from './three/renderer3d';
 import { GameUI, type HudModel, type ResultView } from './ui';
 
 type AppState = 'menu' | 'levels' | 'howto' | 'playing' | 'paused' | 'result';
@@ -40,12 +40,14 @@ function init(): void {
     return;
   }
 
-  let renderer: Renderer2D;
+  let renderer: Renderer3D;
   try {
-    renderer = new Renderer2D(canvasEl);
+    renderer = new Renderer3D(canvasEl);
   } catch (error) {
     console.error(error);
-    showFatal('This browser could not open the 2D canvas. Try a recent version of Chrome, Edge, Firefox, or Safari.');
+    showFatal(
+      'This browser could not start the 3D arena (WebGL). Try a recent version of Chrome, Edge, Firefox, or Safari with hardware acceleration enabled.',
+    );
     return;
   }
 
@@ -524,6 +526,7 @@ function init(): void {
         countdown = 0;
         goFlash = 0;
       },
+      webgl: () => renderer.getDiagnostics(),
     };
   }
 

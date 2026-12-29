@@ -1998,3 +1998,84 @@ body.reduce-motion *::after {
     transition-duration: 0.001ms !important;
   }
 }
+/* ------------------------------------------------------- 3D renderer overlays */
+
+.stage {
+  background: #040616;
+}
+
+.fx-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.fx-flash,
+.fx-hurt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.fx-flash {
+  background: radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.95), rgba(180, 140, 255, 0.35) 42%, rgba(0, 0, 0, 0) 76%);
+  mix-blend-mode: screen;
+}
+
+.fx-hurt {
+  background: radial-gradient(ellipse at center, rgba(255, 60, 120, 0) 42%, rgba(255, 60, 120, 0.55) 100%);
+}
+
+.fx-float {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-shadow:
+    0 0 12px currentColor,
+    0 2px 0 rgba(4, 8, 28, 0.95),
+    0 0 3px rgba(4, 8, 28, 0.95);
+  will-change: transform, opacity;
+}
+
+.three-banner {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 7;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(56px, 11vw, 148px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  -webkit-text-stroke: 8px rgba(4, 8, 28, 0.9);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0 34px rgba(53, 224, 255, 0.85),
+    0 8px 0 rgba(4, 8, 28, 0.4);
+  transform-origin: 50% 50%;
+}
+
+.webgl-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  font-weight: 600;
+  color: #eaf7ff;
+  background: rgba(4, 6, 22, 0.88);
+}
+
+.webgl-overlay[hidden] {
+  display: none;
+}
