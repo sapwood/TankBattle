@@ -204,3 +204,37 @@ Known limitations (also disclosed in README): Chrome-only automation and emulati
 - Visual QA: 16 screenshots reviewed, including new Endless gameplay and result captures.
 
 Full details: [releases/v2.1.0.md](releases/v2.1.0.md).
+
+## 10. v2.2.0 update — smooth, juicy, and a daily reason to return (2026-12-29)
+
+### Feedback and goals
+
+- Playtest feedback: heavy physical handling made the 2D game feel not smooth; the ideal is a WeChat-style game with one simple action but excellent, smooth, soft design that keeps players coming back.
+- Goals: make control feel instant and cushioned; amplify moment-to-moment juice; add a low-friction retention loop without breaking offline/private/no-account rules; keep all v2.1.0 longevity features (multi-wave levels, Endless Survival).
+
+### Plan and what was implemented
+
+1. **Simulation (`src/game/simulation.ts`, `constants.ts`, `types.ts`)** — `driveTank` rewritten for same-frame direction changes with soft speed carry (72% corner, 62% of that for reversals), 1500 px/s² accel, 1900 brake, 980 coast, zero turn delay, 172 px/s top speed, 0.985 aligned speed factor. Enemy configs stay slightly heavier. Fire cooldown 0.30 s (rapid 0.14 s). Pickup magnet: 96 px pull radius at 175 px/s before the 40 px collect radius. `SimMode` extended with `'daily'`; `SimOptions` accepts injectable `rng` and `arenaOffset`; every arcade check now covers both Endless and Daily.
+2. **Persistence (`src/game/save.ts`)** — daily fields (`dailyDate`, `dailyBest`, `dailyStreak`) with sanitization and repair; `dayKey`, `previousDayKey`, `dailySeed` (FNV-1a), `seededRng` (mulberry32), and `recordDailyResult` implementing streak extension, gap reset, and same-day replay rules. Reset clears daily data while preserving settings.
+3. **Presentation (`src/game/renderer.ts`, `src/ui.ts`, `src/styles.css`)** — squash-and-stretch hulls, firing recoil pop, hit pop, muzzle glow, floating combo text, bobbing items and magnet sparkles; HUD score/combo pop animations; gold Daily menu card and Daily result accent/card.
+4. **UI/flow (`index.html`, `src/ui.ts`, `src/main.ts`)** — Daily Challenge menu card with helper text, `startDaily()` seeded run, Daily result branch, Daily HUD/header/wave banners, retry replaying the same day, Daily QA hooks.
+5. **Tests and docs** — 44 unit tests (was 37), 10 E2E definitions × 2 projects (10 applicable passes, 10 platform skips), 18 screenshots, README/CHANGELOG/TESTING/checklist/this plan/release notes.
+
+### Decisions and reasons
+
+- **Revert the physical model rather than tune it:** in a 60 px grid corridor, the extra lag from inertia and turn delay dominated every tap; responsiveness and softness beat simulated weight for this arcade audience. The v2.1.0 model remains available at tag `v2.1.0`.
+- **Keep a small corner dip:** a brief speed dip that refills in ~2 frames gives a soft, toy-like cornering feel without losing same-frame responsiveness.
+- **Magnet instead of a larger collect radius:** preserves some positioning decisions and the pleasure of drops rushing toward you, while forgiving imprecise movement for younger players.
+- **Backend-free Daily Challenge:** deterministic local-date seed gives every player the same daily arena and spawn order offline, with zero privacy/account cost; local best + streak supplies the "come back tomorrow" hook.
+- **Streak design:** same-day replays never reduce or double-count the streak; only missing a day resets it to 1. This keeps replays relaxed and the daily habit gentle.
+- **Determinism via injection:** `rng` and `arenaOffset` are constructor options, so unit tests can assert identical rosters without exposing any date-based global state.
+
+### Verification summary
+
+- `npm run typecheck`: pass.
+- `npm test`: 44/44 pass.
+- `npm run build`: pass (JS 30.25 kB gzip, CSS 7.54 kB gzip, HTML 5.35 kB gzip, PWA 19 entries / 364.71 KiB).
+- `npm run test:e2e`: 10 pass / 0 fail / 10 platform skips.
+- Visual QA: 18 screenshots reviewed, including Daily Challenge gameplay and Daily result.
+
+Full details: [releases/v2.2.0.md](releases/v2.2.0.md).

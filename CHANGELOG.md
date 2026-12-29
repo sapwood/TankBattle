@@ -2,6 +2,28 @@
 
 All notable changes to Tank Battle: Neon Arena are documented here. Versions follow semantic versioning where practical; the original prototype is preserved as `v1.0.0-original`.
 
+## [2.2.0] — 2026-12-29
+
+A feel and retention update for the 2D game, driven by playtest feedback that physical inertia/turn-delay handling felt sluggish rather than smooth. The goal: the instant, soft, juicy satisfaction of a great one-button WeChat game, with reasons to come back tomorrow.
+
+### Added
+
+- **Daily Challenge:** every local calendar day derives a stable seed (FNV-1a + mulberry32) that drives a deterministic endless-style arena for all players — same arena rotation, spawn order, and enemy roster. Replays keep your streak and only raise today's best; consecutive days increment the streak; missing a day resets it to 1. Save schema gains `dailyDate`, `dailyBest`, `dailyStreak` (sanitized, cleared by Reset Progress). New menu card with live today's-best/streak helper text, dedicated Daily result card (never marked lost, hides stars, shows streak), and retry that replays the same day's arena.
+- **Pickup magnet:** power-ups within 96 px drift gently toward the tank at 175 px/s before the 40 px collect radius, with bobbing item sprites and additive sparkle trails while pulled.
+- **Extra juice:** squash-and-stretch hulls while rolling, firing recoil pop, hit pop on struck tanks, muzzle glow while the cannon is hot, floating `COMBO ×N` text, HUD score and combo scale pops, gold Daily Challenge card styling, and Daily result accent styling.
+- **QA/debug hooks:** `startDaily()`, plus `dailyBest`, `dailyStreak`, `dailyDate`, `dailyKey`, and `magnet` fields in `snapshot()`.
+
+### Changed
+
+- **Smooth arcade driving replaces physical handling:** top speed 172 px/s (was 140), acceleration 1500 px/s², brake 1900 px/s², coast 980 px/s², zero turn delay. Direction changes take effect on the same frame with a soft speed carry (72% on 90° turns, 62% of that on 180° reversals); corridor lane alignment is preserved (0.985 aligned speed factor). Enemies keep a slightly heavier version so telegraphs remain readable. Fire cooldown is 0.30 s (Rapid Fire 0.14 s).
+- How to Play copy, README, checklist, 2D plan, testing report, and screenshots updated for the smooth feel and Daily Challenge.
+- Package version bumped to 2.2.0; unit suite expanded to 44 tests, Playwright suite to 10 definitions × 2 projects (10 applicable passes, 10 platform skips), screenshots to 18.
+
+### Fixed
+
+- Daily Challenge wave banners now read "Daily Challenge · Wave N" instead of "Endless Survival · Wave N".
+- Save sanitization repairs a missing daily streak to at least 1 when a valid daily date exists.
+
 ## [2.1.0] — 2026-12-29
 
 A play-feel and longevity update for the 2D game, driven by playtest feedback that levels were over in seconds and the tank felt weightless.

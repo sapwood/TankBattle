@@ -2,7 +2,8 @@
 
 This is the list of what a professional game studio does to ship a browser game. Every item is marked with its real status in this repository so the gap between "shipped quality" and "nice to have later" is explicit and honest.
 
-> **v2.1.0 update (2D, `main`):** pacing and handling pass added after playtest feedback — physical tank driving (acceleration, braking, coasting, turn delay), 3–4 wave arenas with portal telegraphs, supply drops and hazard sweeps, tougher late-world enemies, wave HUD/banners/FX, and Endless Survival with saved best score. See [releases/v2.1.0.md](releases/v2.1.0.md). The items below that were marked ✅ for v2.0.0 remain in place; wave pacing and Endless Survival strengthen sections 1, 2, 5, 8 and 13.
+> **v2.2.0 update (2D, `main`):** feel and retention pass driven by playtest feedback that heavy physical handling felt unsmooth. Physical inertia/turn delay was replaced with instant-response, soft-carry arcade handling (like a polished one-button WeChat game), plus juice (squash-and-stretch, recoil pop, muzzle glow, item bob/magnet sparkles, floating combo text, HUD pops) and the Daily Challenge (seeded daily arena with local best and day streak). See [releases/v2.2.0.md](releases/v2.2.0.md).  
+> **v2.1.0 update:** multi-wave arenas with portal telegraphs, supply drops and hazard sweeps, tougher late-world enemies, wave HUD/banners/FX, and Endless Survival with saved best score. See [releases/v2.1.0.md](releases/v2.1.0.md). The items below that were marked ✅ for v2.0.0 remain in place; wave pacing, Endless Survival, and Daily Challenge strengthen sections 1, 2, 5, 8 and 13.
 
 Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or not yet verified on real hardware) · **⏭ Deferred** (deliberately postponed, with reason) · **➖ N/A** (not applicable to this product) · **🧊 3D branch** (planned/tracked on `feat/3d-remake`).
 
@@ -16,12 +17,12 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | 1.2 | Player fantasy | ✅ Done | "Command a glowing mini-tank, out-drive enemy tanks, grab power-ups, and light up the grid." Reflected in the name, title screen, art, and sound. |
 | 1.3 | Design pillars | ✅ Done | (1) Always readable, (2) Fair telegraphs, (3) Bouncy arcade feel, (4) Friendly for kids, (5) Instant play, zero downloads. Documented in [PLAN_2D.md](PLAN_2D.md). |
 | 1.4 | Core loop | ✅ Done | Clear enemies → collect brick-dropped power-ups → chain kills for combo → earn up to 3 stars → unlock the next level. Loop supports both 2-minute sessions and full 12-level runs. |
-| 1.5 | Session length | ✅ Done | Levels run ~20–60 s; a full run is roughly 10–15 minutes. Par times tuned 30–78 s. |
+| 1.5 | Session length | ✅ Done | Campaign arenas run 3 waves (4 on boss levels) with par times 70–140 s; Endless Survival and the seeded Daily Challenge give "one more run" sessions for players who want to stay longer. |
 | 1.6 | Progression & mastery | ✅ Done | 12 levels across 4 themed worlds, 4 boss fights, 36 stars, best score + high score, level select with locked/unlocked states, "new best" feedback on the result screen. |
 | 1.7 | Content scope | ✅ Done | 4 worlds, 12 authored maps, 3 regular enemy classes + bosses, 5 power-ups, 4 boss names with distinct health scaling and enrage. |
 | 1.8 | Onboarding | ✅ Done | Title screen → Start Adventure; a single contextual level-1 hint ("Move with arrows or WASD · Hold SPACE to fire!" / touch wording) that disappears on first input; a full illustrated How to Play screen. |
 | 1.9 | Monetization design | ➖ N/A | Intentionally none: no ads, no IAP, no account, no tracking. It is a self-contained kids arcade game. |
-| 1.10 | Live-ops/event design | ⏭ Deferred | Not needed for a fixed 12-level offline release. Level data is isolated in `src/game/levels.ts` so seasonal levels can be added later. |
+| 1.10 | Live-ops/event design | 🟡 Partial | Daily Challenge provides a backend-free daily cadence (local date seed, daily best, consecutive-day streak). Seasonal events, cloud leaderboards, and share cards remain deferred. |
 | 1.11 | Level authoring workflow | 🟡 Partial | Maps are hand-authored, readable 16×9 character grids in `src/game/levels.ts`, validated by unit tests (size, markers, row counts). No visual level editor yet. |
 | 1.12 | Localization | ⏭ Deferred | English launch only. UI copy lives in markup and UI helpers; strings are not yet externalized into locale files. |
 
@@ -30,14 +31,14 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | # | Point | Status | What was done / why |
 | --- | --- | --- | --- |
 | 2.1 | Movement and aiming | ✅ Done | 4-direction grid-friendly tank movement with axis-aligned aiming, wall sliding, and tank-to-tank separation. Player faces the last movement direction and fires that way. |
-| 2.2 | Shooting | ✅ Done | Hold-to-fire with rate limit (`0.34 s`, Rapid Fire `0.15 s`), bullet-vs-bullet cancellation, swept 2-substep bullet collision to prevent tunneling. |
+| 2.2 | Shooting | ✅ Done | Hold-to-fire with a snappy rate limit (`0.30 s`, Rapid Fire `0.14 s`), bullet-vs-bullet cancellation, swept 2-substep bullet collision to prevent tunneling. |
 | 2.3 | Enemy variety and roles | ✅ Done | Scout (fast, 1 HP), Brute (slow, 3 HP with armor pips), Bomber (drops fizzing mines), Boss (multi-hit, triple spread, enrage below half health). |
 | 2.4 | Enemy AI | ✅ Done | Grid BFS chase toward the player with small wobble, line-of-sight checks, deliberate aim-telegraph state before firing, bomber mine cadence, boss phase logic. |
 | 2.5 | Fairness rules | ✅ Done | Every enemy shot has a dotted aim line for 0.3 s (boss 0.45 s) before firing; player starts each level with 2.0 s invulnerability; 1.8 s mercy invulnerability after a hit; shield and invulnerability block damage; loss clears bullets/mines immediately. |
 | 2.6 | Health and failure state | ✅ Done | 3 starting hearts, max 5, Extra Heart only drops below max. 0 hearts → friendly "Tank Needs a Tune-Up" screen with Try Again / Level Select. |
-| 2.7 | Power-ups | ✅ Done | Triple Shot (10 s), Rapid Fire (10 s), Shield (8 s), Mega Bomb (instant clear), Extra Heart (+1 up to 5). HUD chips show active timers. |
+| 2.7 | Power-ups | ✅ Done | Triple Shot (10 s), Rapid Fire (10 s), Shield (8 s), Mega Bomb (instant clear), Extra Heart (+1 up to 5). HUD chips show active timers; drops within 96 px drift toward the player before the 40 px collect radius. |
 | 2.8 | Destructible arena | ✅ Done | Pink breakable bricks (can drop power-ups, cap 2 active drops, 36% roll, weighted, low-health pity bias) and indestructible steel blocks. Walls reset per level. |
-| 2.9 | Combo and scoring | ✅ Done | Chain kills within 3.2 s; multiplier `1 + min(3, combo − 1) × 0.5` (up to ×2.5); per-kill points by enemy type; no-damage bonus +500; time bonus `floor((par − elapsed) × 10)`; score stored per level and as all-time high score. |
+| 2.9 | Combo and scoring | ✅ Done | Chain kills within 3.2 s; multiplier `1 + min(3, combo − 1) × 0.5` (up to ×2.5); per-kill points by enemy type; no-damage bonus +500; time bonus `floor((par − elapsed) × 5)`; wave-clear bonuses `100 × wave`; score stored per level, Endless best, Daily best + streak, and all-time high score. |
 | 2.10 | 3-star rule | ✅ Done | 1 star clear, +1 no hearts lost, +1 within par time. Total 36 stars shown on menu and level select. Stars only ever increase on better runs (`recordResult`). |
 | 2.11 | Level progression and unlocks | ✅ Done | Sequential unlocking; level select cards show world, name, boss badge, stars, or a lock. "Next" flows straight into the next level. |
 | 2.12 | Boss encounters | ✅ Done | Every 3rd level; boss health scales `7 + world × 2`; triple-shot spread; enrages at half health (faster, wider pattern); dedicated boss HP bar with enrage styling. |
@@ -51,12 +52,12 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | # | Point | Status | What was done / why |
 | --- | --- | --- | --- |
 | 3.1 | Input latency | ✅ Done | Simulation and render share one `requestAnimationFrame` loop; fire cooldown starts at 0 so the first press shoots immediately; keyboard and gamepad polled every frame; touch joystick updates on pointer events. |
-| 3.2 | Movement feel | ✅ Done | Tuned player speed (188 px/s), instant direction response, smooth turret rotation interpolation, wall sliding via per-axis moves. |
+| 3.2 | Movement feel | ✅ Done | Smooth arcade handling: 172 px/s top speed, 1500 px/s² accel (top speed in ~0.1 s), zero turn delay, immediate direction switch with a soft 72% corner carry (62% on reversal), 980 px/s² glide on release, corridor lane assist, plus squash-and-stretch hull feedback while rolling. |
 | 3.3 | Muzzle and firing feedback | ✅ Done | Muzzle flash, recoil impulse on the tank, projectile glow, shoot sound, and a small camera kick. |
 | 3.4 | Hit feedback | ✅ Done | White hit flash on damaged tanks, impact sparks, hitstop on kills/hits, score popups, brick shatter particles, bullet-clash sparks. |
 | 3.5 | Camera feel | ✅ Done | Trauma-based decaying screen shake (clamped), subtle zoom/impact pulses, optional via Settings and disabled automatically for reduced motion. |
 | 3.6 | Enemy telegraphing | ✅ Done | Dotted aim line grows before each enemy shot so attacks read clearly at a glance. |
-| 3.7 | Particles and VFX | ✅ Done | Pooled particle system capped at ~420 particles; floating text; pickup sparkles; mine warning ring; shield bubble; spawn/countdown banners; win/lose overlay effects. |
+| 3.7 | Particles and VFX | ✅ Done | Pooled particle system capped at ~420 particles; floating score and combo text; firing recoil pop + muzzle glow; hit pop; bobbing pickups with magnet sparkle trails; mine warning ring; shield bubble; spawn/countdown banners; HUD score/combo bounce; win/lose overlay effects. |
 | 3.8 | Death/win/lose cadence | ✅ Done | Short end delay (1.35 s win / 1.45 s lose) with slow-motion/confetti/explosion beats before the result card appears, so outcomes feel earned instead of abrupt. |
 | 3.9 | Responsiveness settings | ✅ Done | `reduceMotion` plus `prefers-reduced-motion` reduce particles/shake; separate Screen Shake toggle; `body.reduce-motion` CSS removes UI animation/transition. |
 | 3.10 | Audio/visual sync | 🟡 Partial | Events are emitted from the simulation and played in the same frame; final mix/haptics should still get a human listening pass on real phones (see §5). |
@@ -75,7 +76,7 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | 4.7 | Icons and branding | ✅ Done | 18 inline SVG symbols in a sprite; generated favicon and PWA icons: 192, 512, and maskable 512 via `scripts/generate-icons.mjs`; consistent title treatment. |
 | 4.8 | Responsive layout | ✅ Done | Desktop 16:9 frame; mobile portrait puts HUD + stage + touch deck in a centered column; mobile landscape fits stage + overlay controls inside 100dvh with safe-area padding; breakpoints at 760/520 px and short-height desktop. |
 | 4.9 | Motion and transitions | ✅ Done | Countdown 3-2-1-GO with go-flash, screen fade/slide transitions, result card entrance, button press states, ambient menu gradient (all reduced-motion aware). |
-| 4.10 | Visual QA | ✅ Done | 14 curated screenshots in [`docs/screenshots/`](screenshots/) reviewed across desktop and mobile; findings tracked in [TESTING.md](TESTING.md). |
+| 4.10 | Visual QA | ✅ Done | 18 curated screenshots in [`docs/screenshots/`](screenshots/) reviewed across desktop and mobile; findings tracked in [TESTING.md](TESTING.md). |
 | 4.11 | Key art / marketing art | ⏭ Deferred | Screenshots exist; no dedicated store capsule art/press kit until a store listing is planned. |
 
 ## 5. Audio
