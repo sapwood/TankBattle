@@ -21,6 +21,12 @@ export interface SaveData {
   highScore: number;
   /** Best score in Endless Survival on this device. */
   endlessBest: number;
+  /** Daily Challenge: local date key (YYYY-MM-DD) of the last played daily run. */
+  dailyDate: string;
+  /** Best Daily Challenge score for `dailyDate`. */
+  dailyBest: number;
+  /** Consecutive days played (local streak). */
+  dailyStreak: number;
   tutorialSeen: boolean;
   settings: Settings;
 }
@@ -65,6 +71,9 @@ export function defaultSave(): SaveData {
     bestScores: {},
     highScore: 0,
     endlessBest: 0,
+    dailyDate: '',
+    dailyBest: 0,
+    dailyStreak: 0,
     tutorialSeen: false,
     settings: { ...DEFAULT_SETTINGS },
   };
@@ -103,6 +112,15 @@ export function sanitizeSave(raw: unknown): SaveData {
   save.bestScores = sanitizeValueRecord(r.bestScores, Number.MAX_SAFE_INTEGER);
   save.highScore = Math.round(clampNumber(r.highScore, 0, Number.MAX_SAFE_INTEGER, 0));
   save.endlessBest = Math.round(clampNumber(r.endlessBest, 0, Number.MAX_SAFE_INTEGER, 0));
+  save.dailyDate = typeof r.dailyDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.dailyDate) ? r.dailyDate : '';
+  save.dailyBest = Math.round(clampNumber(r.dailyBest, 0, Number.MAX_SAFE_INTEGER, 0));
+  save.dailyStreak = Math.round(clampNumber(r.dailyStreak, 0, 9999, 0));
+  if (!save.dailyDate) {
+    save.dailyBest = 0;
+    save.dailyStreak = 0;
+  } else if (save.dailyStreak < 1) {
+    save.dailyStreak = 1;
+  }
   save.unlockedLevel = Math.round(clampNumber(r.unlockedLevel, 0, LEVELS.length - 1, 0));
   save.tutorialSeen = typeof r.tutorialSeen === 'boolean' ? r.tutorialSeen : false;
 
@@ -264,6 +282,84 @@ export function recordEndlessResult(save: SaveData, score: number): EndlessOutco
   if (newBest) next.endlessBest = cleanScore;
   if (cleanScore > next.highScore) next.highScore = cleanScore;
   return { save: next, newBest, best: next.endlessBest };
+}
+
+// ------------------------------------------------------------- Daily Challenge
+
+/** Local calendar day key, YYYY-MM-DD. */
+export function dayKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function previousDayKey(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  return dayKey(new Date(y, m - 1, d - 1));
+}
+
+/** Stable 32-bit seed derived from a day key. */
+export function dailySeed(key: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/** Deterministic mulberry32 generator so every player gets the same daily arena. */
+export function seededRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface DailyOutcome {
+  save: SaveData;
+  newBest: boolean;
+  best: number;
+  streak: number;
+  continued: boolean;
+}
+
+/** Records a Daily Challenge run for `dateKey`, updating the local best and day streak. */
+export function recordDailyResult(save: SaveData, dateKeyValue: string, score: number): DailyOutcome {
+  const next: SaveData = {
+    ...save,
+    stars: { ...save.stars },
+    bestScores: { ...save.bestScores },
+    settings: { ...save.settings },
+  };
+  const cleanScore = Math.max(0, Math.round(score));
+  const sameDay = next.dailyDate === dateKeyValue;
+  let continued = false;
+  let streak = next.dailyStreak;
+  let previousBest = next.dailyBest;
+  if (!sameDay) {
+    if (next.dailyDate && next.dailyDate === previousDayKey(dateKeyValue)) {
+      streak = Math.max(1, next.dailyStreak) + 1;
+      continued = true;
+    } else {
+      streak = 1;
+    }
+    previousBest = 0;
+    next.dailyDate = dateKeyValue;
+  } else {
+    streak = Math.max(1, next.dailyStreak);
+  }
+  const newBest = cleanScore > previousBest;
+  next.dailyBest = Math.max(previousBest, cleanScore);
+  next.dailyStreak = streak;
+  if (cleanScore > next.highScore) next.highScore = cleanScore;
+  return { save: next, newBest, best: next.dailyBest, streak, continued };
 }
 
 export function resetProgress(save: SaveData): SaveData {

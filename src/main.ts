@@ -11,12 +11,16 @@ import { InputManager } from './game/input';
 import { LEVELS } from './game/levels';
 import { Renderer2D } from './game/renderer';
 import {
+  dailySeed,
+  dayKey,
   loadSave,
   persistSave,
+  recordDailyResult,
   recordEndlessResult,
   recordResult,
   resetProgress,
   sanitizeSettings,
+  seededRng,
   type SaveData,
   type Settings,
 } from './game/save';
@@ -66,6 +70,7 @@ function init(): void {
   let sim: GameSim | null = null;
   let currentLevel = 0;
   let runMode: SimMode = 'campaign';
+  let currentDailyKey = dayKey();
 
   let countdown = 0;
   let countLabel = '';
@@ -96,6 +101,7 @@ function init(): void {
   const ui = new GameUI({
     onPlay: () => startLevel(Math.min(save.unlockedLevel, LEVELS.length - 1)),
     onEndless: () => startEndless(),
+    onDaily: () => startDaily(),
     onPickLevel: (index) => startLevel(index),
     onResume: () => resumeGame(),
     onRestart: () => restartCurrent(),
@@ -256,7 +262,7 @@ function init(): void {
     audio.startMusic();
     ui.updateHud(buildHudModel(next), isMuted());
 
-    if (!save.tutorialSeen && (mode === 'endless' || levelIndex === 0)) {
+    if (!save.tutorialSeen && (mode !== 'campaign' || levelIndex === 0)) {
       hintVisible = true;
       ui.showHint(
         isTouch
@@ -276,8 +282,24 @@ function init(): void {
     beginRun(new GameSim(0, { mode: 'endless' }), 0, 'endless');
   }
 
+  function startDaily(): void {
+    currentDailyKey = dayKey();
+    const seed = dailySeed(currentDailyKey);
+    currentLevel = 0;
+    beginRun(
+      new GameSim(0, {
+        mode: 'daily',
+        rng: seededRng(seed),
+        arenaOffset: seed % LEVELS.length,
+      }),
+      0,
+      'daily',
+    );
+  }
+
   function restartCurrent(): void {
     if (runMode === 'endless') startEndless();
+    else if (runMode === 'daily') startDaily();
     else startLevel(currentLevel);
   }
 
@@ -378,7 +400,7 @@ function init(): void {
                   : `Wave ${e.wave} · Boss incoming`
                 : e.total > 0
                   ? `Wave ${e.wave} of ${e.total}`
-                  : `Endless Survival · Wave ${e.wave}`,
+                  : `${runMode === 'daily' ? 'Daily Challenge' : 'Endless Survival'} · Wave ${e.wave}`,
               e.boss ? '#ffb0ff' : '#8ff0ff',
               1.5,
             );
@@ -391,7 +413,7 @@ function init(): void {
           }
           break;
         case 'arenaChanged':
-          ui.setLevelHeader(e.levelIndex, 'endless');
+          ui.setLevelHeader(e.levelIndex, runMode === 'daily' ? 'daily' : 'endless');
           break;
         case 'enemySpawn':
         case 'enemySpawned':
@@ -414,8 +436,19 @@ function init(): void {
     let newBestScore = false;
     let unlockedNew = false;
     let endlessBest = save.endlessBest;
+    let dailyBest = save.dailyBest;
+    let dailyStreak = save.dailyStreak;
+    let dailyContinued = false;
 
-    if (result.mode === 'endless') {
+    if (result.mode === 'daily') {
+      const record = recordDailyResult(save, currentDailyKey, result.score);
+      save = record.save;
+      persistSave(save);
+      newBestScore = record.newBest;
+      dailyBest = record.best;
+      dailyStreak = record.streak;
+      dailyContinued = record.continued;
+    } else if (result.mode === 'endless') {
       const record = recordEndlessResult(save, result.score);
       save = record.save;
       persistSave(save);
@@ -438,6 +471,10 @@ function init(): void {
       newBestScore,
       unlockedNew,
       endlessBest,
+      dailyBest,
+      dailyStreak,
+      dailyDate: currentDailyKey,
+      dailyContinued,
     };
     input.reset();
     audio.setDucked(true);
@@ -609,9 +646,15 @@ function init(): void {
         stars: sim?.result?.stars ?? null,
         combo: sim?.combo ?? 0,
         endlessBest: save.endlessBest,
+        dailyBest: save.dailyBest,
+        dailyStreak: save.dailyStreak,
+        dailyDate: save.dailyDate,
+        dailyKey: currentDailyKey,
+        magnet: sim?.items.map((it) => ({ x: Math.round(it.x), y: Math.round(it.y), kind: it.kind })) ?? [],
       }),
       startLevel: (index: number) => startLevel(index),
       startEndless: () => startEndless(),
+      startDaily: () => startDaily(),
       clearWave: () => {
         if (!sim || state !== 'playing' || ending) return;
         countdown = 0;

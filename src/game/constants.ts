@@ -14,15 +14,18 @@ export const ARENA_MAX_Y = 512;
 export const TANK_RADIUS = 22;
 export const BOSS_RADIUS = 32;
 
-// Physical tank driving: lower top speed, real acceleration, braking and turn delay.
-export const PLAYER_SPEED = 140;
-export const PLAYER_ACCEL = 430;
-export const PLAYER_BRAKE = 880;
-export const PLAYER_COAST = 290;
-export const PLAYER_TURN_DELAY = 0.07;
-export const CORNER_SPEED_FACTOR = 0.34;
-export const PLAYER_FIRE_CD = 0.34;
-export const RAPID_FIRE_CD = 0.15;
+// Smooth arcade handling: near-instant response, soft speed carry on turns, gentle glide when released.
+export const PLAYER_SPEED = 172;
+export const PLAYER_ACCEL = 1500;
+export const PLAYER_BRAKE = 1900;
+export const PLAYER_COAST = 980;
+export const PLAYER_TURN_DELAY = 0;
+export const CORNER_SPEED_FACTOR = 0.72;
+export const ENEMY_CORNER_SPEED_FACTOR = 0.52;
+export const PLAYER_FIRE_CD = 0.3;
+export const RAPID_FIRE_CD = 0.14;
+export const PLAYER_MAGNET_RADIUS = 96;
+export const PLAYER_MAGNET_SPEED = 175;
 export const WAVE_INTERMISSION = 2.3;
 export const ENDLESS_BOSS_EVERY = 5;
 export const ENDLESS_ARENA_WAVES = 4;

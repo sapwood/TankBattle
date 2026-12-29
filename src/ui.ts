@@ -2,6 +2,7 @@ import { POWER_INFO, START_HEARTS } from './game/constants';
 import { getLevel, LEVELS, TOTAL_STARS, WORLDS } from './game/levels';
 import {
   DEFAULT_SETTINGS,
+  dayKey,
   hasProgress,
   isLevelUnlocked,
   totalStars,
@@ -36,11 +37,16 @@ export interface ResultView {
   newBestScore: boolean;
   unlockedNew: boolean;
   endlessBest: number;
+  dailyBest: number;
+  dailyStreak: number;
+  dailyDate: string;
+  dailyContinued: boolean;
 }
 
 export interface UIBindings {
   onPlay(): void;
   onEndless(): void;
+  onDaily(): void;
   onPickLevel(index: number): void;
   onResume(): void;
   onRestart(): void;
@@ -124,6 +130,8 @@ export class GameUI {
   private readonly playSub = byId<HTMLElement>('play-sub');
   private readonly btnEndless = byId<HTMLButtonElement>('btn-endless');
   private readonly endlessBest = byId<HTMLElement>('endless-best');
+  private readonly btnDaily = byId<HTMLButtonElement>('btn-daily');
+  private readonly dailyInfo = byId<HTMLElement>('daily-info');
   private readonly btnLevels = byId<HTMLButtonElement>('btn-levels');
   private readonly btnHowto = byId<HTMLButtonElement>('btn-howto');
   private readonly btnSettingsMenu = byId<HTMLButtonElement>('btn-settings-menu');
@@ -235,6 +243,7 @@ export class GameUI {
 
     bind(this.btnPlay, () => this.b.onPlay());
     bind(this.btnEndless, () => this.b.onEndless());
+    bind(this.btnDaily, () => this.b.onDaily());
     bind(this.btnLevels, () => this.b.onLevels());
     bind(this.btnHowto, () => this.b.onHowTo());
     bind(this.btnSettingsMenu, () => this.openSettings('menu'));
@@ -426,6 +435,17 @@ export class GameUI {
 
   // ------------------------------------------------------------ renderers
 
+  /** Tiny bounce animation for HUD numbers; skipped when reduced motion is requested. */
+  private pop(el: HTMLElement, peak: number, duration: number): void {
+    if (this.settings.reduceMotion) return;
+    if (document.body.classList.contains('reduce-motion')) return;
+    if (typeof el.animate !== 'function') return;
+    el.animate(
+      [{ transform: 'scale(1)' }, { transform: `scale(${peak})` }, { transform: 'scale(1)' }],
+      { duration, easing: 'cubic-bezier(0.22, 1.4, 0.36, 1)' },
+    );
+  }
+
   renderMenu(save: SaveData): void {
     const total = totalStars(save);
     this.menuStars.textContent = `${total} / ${TOTAL_STARS} stars`;
@@ -437,6 +457,14 @@ export class GameUI {
     this.playSub.textContent = `Level ${def.id} · ${def.name}`;
     this.endlessBest.textContent =
       save.endlessBest > 0 ? `Best ${formatNumber(save.endlessBest)}` : 'How long can you last?';
+    const today = dayKey();
+    if (save.dailyDate === today && save.dailyBest > 0) {
+      this.dailyInfo.textContent = `Today's best ${formatNumber(save.dailyBest)} · ${save.dailyStreak}-day streak`;
+    } else if (save.dailyStreak > 0) {
+      this.dailyInfo.textContent = `Keep your ${save.dailyStreak}-day streak alive!`;
+    } else {
+      this.dailyInfo.textContent = 'A fresh seeded arena every day';
+    }
   }
 
   renderLevels(save: SaveData): void {
@@ -500,11 +528,51 @@ export class GameUI {
 
   renderResult(view: ResultView): void {
     const { result, levelIndex, isFinal } = view;
-    const isEndless = view.result.mode === 'endless';
+    const isEndless = result.mode === 'endless';
+    const isDaily = result.mode === 'daily';
     this.resultCard.classList.toggle('is-endless', isEndless);
-    this.resultCard.classList.toggle('is-lost', isEndless ? true : !result.won);
+    this.resultCard.classList.toggle('is-daily', isDaily);
+    this.resultCard.classList.toggle('is-lost', isEndless || isDaily ? !isDaily : !result.won);
     this.resultStars.replaceChildren();
     this.resultStars.hidden = false;
+
+    if (isDaily) {
+      this.resultStars.hidden = true;
+      const wavesWord = result.wavesCleared === 1 ? 'wave' : 'waves';
+      this.resultKicker.textContent = `Daily Challenge · ${view.dailyDate}`;
+      this.resultTitle.textContent = view.newBestScore ? 'New Daily Best!' : 'Daily Run Complete!';
+      this.resultMessage.textContent = view.newBestScore
+        ? `You cleared ${result.wavesCleared} ${wavesWord} in today's arena!`
+        : `You cleared ${result.wavesCleared} ${wavesWord}. Today's best: ${formatNumber(view.dailyBest)}.`;
+      this.resultStats.replaceChildren(
+        statCell('Score', formatNumber(result.score), view.newBestScore ? 'New best!' : undefined),
+        statCell('Waves cleared', String(result.wavesCleared), `Reached wave ${result.wave}`),
+        statCell('Enemies popped', String(result.kills)),
+        statCell(
+          'Streak',
+          `${view.dailyStreak} ${view.dailyStreak === 1 ? 'day' : 'days'}`,
+          view.dailyContinued ? 'Streak extended!' : 'Play tomorrow to keep it',
+          view.dailyContinued,
+          view.dailyContinued,
+        ),
+      );
+      const streakNote =
+        view.dailyStreak > 1
+          ? `${view.dailyStreak}-day streak — keep it going!`
+          : 'Come back tomorrow for a fresh arena.';
+      this.resultBonus.innerHTML = view.newBestScore
+        ? `New daily record <b>${formatNumber(result.score)}</b> · ${streakNote}`
+        : `Best today <b>${formatNumber(view.dailyBest)}</b> · ${streakNote}`;
+      this.btnResultPrimary.textContent = 'Try Again';
+      this.btnResultSecondary.textContent = 'Level Select';
+      this.btnResultTertiary.textContent = 'Quit to Menu';
+      this.resultActions = {
+        primary: () => this.b.onRetry(),
+        secondary: () => this.b.onLevels(),
+        tertiary: () => this.b.onQuit(),
+      };
+      return;
+    }
 
     if (isEndless) {
       this.resultStars.hidden = true;
@@ -675,10 +743,11 @@ export class GameUI {
     const world = WORLDS[def.world] ?? WORLDS[0];
     this.worldDot.style.background = world.accent;
     this.worldDot.style.boxShadow = `0 0 14px ${world.accent}`;
-    if (mode === 'endless') {
-      this.worldName.textContent = 'Endless Survival';
+    if (mode === 'endless' || mode === 'daily') {
+      const title = mode === 'daily' ? 'Daily Challenge' : 'Endless Survival';
+      this.worldName.textContent = title;
       this.levelLabel.textContent = world.name;
-      this.pauseSub.textContent = `Endless Survival · ${world.name}`;
+      this.pauseSub.textContent = `${title} · ${world.name}`;
       return;
     }
     this.worldName.textContent = world.name;
@@ -743,17 +812,17 @@ export class GameUI {
     });
 
     // Wave indicator.
-    const waveLabel =
-      model.mode === 'endless'
-        ? `WAVE ${model.wave}`
-        : `WAVE ${model.wave}/${Math.max(1, model.totalWaves)}`;
+    const arcade = model.mode !== 'campaign';
+    const waveLabel = arcade
+      ? `WAVE ${model.wave}`
+      : `WAVE ${model.wave}/${Math.max(1, model.totalWaves)}`;
     if (waveLabel !== this.waveSig) {
       this.waveSig = waveLabel;
       this.waveChip.textContent = waveLabel;
       this.waveChip.setAttribute(
         'aria-label',
-        model.mode === 'endless'
-          ? `Endless Survival, wave ${model.wave}`
+        arcade
+          ? `${model.mode === 'daily' ? 'Daily Challenge' : 'Endless Survival'}, wave ${model.wave}`
           : `Wave ${model.wave} of ${model.totalWaves}`,
       );
     }
@@ -761,8 +830,10 @@ export class GameUI {
     // Score + combo.
     const scoreText = formatNumber(model.score);
     if (scoreText !== this.scoreSig) {
+      const hadScore = this.scoreSig !== '';
       this.scoreSig = scoreText;
       this.scoreEl.textContent = scoreText;
+      if (hadScore) this.pop(this.scoreEl, 1.16, 190);
     }
     const comboSig = model.combo >= 2 ? `${model.combo}|${model.mult}` : '';
     if (comboSig !== this.comboSig) {
@@ -770,6 +841,7 @@ export class GameUI {
       if (comboSig) {
         this.comboEl.hidden = false;
         this.comboEl.textContent = `COMBO ${formatMult(model.mult)}`;
+        this.pop(this.comboEl, 1.24, 220);
       } else {
         this.comboEl.hidden = true;
       }

@@ -4,7 +4,7 @@ export type EnemyKind = 'scout' | 'heavy' | 'bomber' | 'boss';
 export type TankKind = 'player' | EnemyKind;
 export type PowerKind = 'triple' | 'rapid' | 'shield' | 'bomb' | 'life';
 export type SimPhase = 'playing' | 'won' | 'lost';
-export type SimMode = 'campaign' | 'endless';
+export type SimMode = 'campaign' | 'endless' | 'daily';
 export type WaveState = 'active' | 'intermission';
 
 export interface Tank {

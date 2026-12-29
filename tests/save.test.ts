@@ -4,14 +4,19 @@ import {
   DEFAULT_SETTINGS,
   LEGACY_KEY,
   SAVE_KEY,
+  dailySeed,
+  dayKey,
   defaultSave,
   hasProgress,
   isLevelUnlocked,
   loadSave,
   migrateLegacySave,
   persistSave,
+  previousDayKey,
+  recordDailyResult,
   recordEndlessResult,
   recordResult,
+  seededRng,
   resetProgress,
   sanitizeSave,
   sanitizeSettings,
@@ -193,5 +198,98 @@ describe('save data', () => {
       reduceMotion: false,
       screenShake: false,
     });
+  });
+});
+
+describe('daily challenge helpers', () => {
+  it('builds local day keys, previous days, and crossing month boundaries', () => {
+    const xmas = new Date(2026, 11, 25, 23, 30, 0);
+    expect(dayKey(xmas)).toBe('2026-12-25');
+    expect(previousDayKey('2026-12-25')).toBe('2026-12-24');
+    expect(previousDayKey('2026-01-01')).toBe('2025-12-31');
+    expect(previousDayKey('2026-03-01')).toBe('2026-02-28');
+  });
+
+  it('produces stable seeds and deterministic RNG streams', () => {
+    expect(dailySeed('2026-12-29')).toBe(dailySeed('2026-12-29'));
+    expect(dailySeed('2026-12-29')).not.toBe(dailySeed('2026-12-30'));
+
+    const a = seededRng(dailySeed('2026-12-29'));
+    const b = seededRng(dailySeed('2026-12-29'));
+    const picksA = [a(), a(), a(), a()];
+    const picksB = [b(), b(), b(), b()];
+    expect(picksA).toEqual(picksB);
+    for (const v of picksA) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+
+  it('tracks daily best and streaks across consecutive days', () => {
+    const base = defaultSave();
+    expect(base.dailyDate).toBe('');
+    expect(base.dailyBest).toBe(0);
+    expect(base.dailyStreak).toBe(0);
+
+    const day1 = recordDailyResult(base, '2026-12-27', 900);
+    expect(day1).toMatchObject({ newBest: true, best: 900, streak: 1, continued: false });
+    expect(day1.save.dailyDate).toBe('2026-12-27');
+    expect(day1.save.dailyStreak).toBe(1);
+    expect(day1.save.highScore).toBe(900);
+
+    // Same day: replaying raises the best but never double-counts the streak.
+    const replay = recordDailyResult(day1.save, '2026-12-27', 1400);
+    expect(replay).toMatchObject({ newBest: true, best: 1400, streak: 1, continued: false });
+    const worse = recordDailyResult(replay.save, '2026-12-27', 800);
+    expect(worse).toMatchObject({ newBest: false, best: 1400, streak: 1, continued: false });
+    expect(worse.save.dailyBest).toBe(1400);
+
+    const day2 = recordDailyResult(worse.save, '2026-12-28', 500);
+    expect(day2).toMatchObject({ newBest: true, best: 500, streak: 2, continued: true });
+    expect(day2.save.dailyDate).toBe('2026-12-28');
+    expect(day2.save.dailyStreak).toBe(2);
+    expect(day2.save.highScore).toBe(1400);
+
+    // Skipping a day resets the streak to 1 with a fresh daily best.
+    const afterGap = recordDailyResult(day2.save, '2026-12-30', 300);
+    expect(afterGap).toMatchObject({ newBest: true, best: 300, streak: 1, continued: false });
+    expect(afterGap.save.dailyStreak).toBe(1);
+
+    // Streak carries over month/year boundaries.
+    const dec31 = recordDailyResult(afterGap.save, '2026-12-31', 600);
+    const jan1 = recordDailyResult(dec31.save, '2027-01-01', 700);
+    expect(jan1.continued).toBe(true);
+    expect(jan1.streak).toBe(3);
+    expect(jan1.save.dailyStreak).toBe(3);
+  });
+
+  it('sanitizes daily fields and clears them on reset', () => {
+    const cleaned = sanitizeSave({
+      dailyDate: 'not-a-date',
+      dailyBest: 9999,
+      dailyStreak: 9,
+      settings: DEFAULT_SETTINGS,
+    });
+    expect(cleaned.dailyDate).toBe('');
+    expect(cleaned.dailyBest).toBe(0);
+    expect(cleaned.dailyStreak).toBe(0);
+
+    const valid = sanitizeSave({
+      dailyDate: '2026-12-29',
+      dailyBest: 1234.6,
+      dailyStreak: 5000,
+      settings: DEFAULT_SETTINGS,
+    });
+    expect(valid.dailyDate).toBe('2026-12-29');
+    expect(valid.dailyBest).toBe(1235);
+    expect(valid.dailyStreak).toBeGreaterThan(0);
+
+    const reset = resetProgress(valid);
+    expect(reset.dailyDate).toBe('');
+    expect(reset.dailyBest).toBe(0);
+    expect(reset.dailyStreak).toBe(0);
+    const repaired = sanitizeSave({ dailyDate: '2026-12-29', dailyBest: 10, dailyStreak: 0 });
+    expect(repaired.dailyBest).toBe(10);
+    expect(repaired.dailyStreak).toBe(1);
   });
 });

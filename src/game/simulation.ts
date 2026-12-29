@@ -8,6 +8,7 @@ import {
   COLS,
   COMBO_WINDOW,
   CORNER_SPEED_FACTOR,
+  ENEMY_CORNER_SPEED_FACTOR,
   DX,
   DY,
   ENDLESS_ARENA_WAVES,
@@ -22,6 +23,8 @@ import {
   PLAYER_ACCEL,
   PLAYER_BRAKE,
   PLAYER_COAST,
+  PLAYER_MAGNET_RADIUS,
+  PLAYER_MAGNET_SPEED,
   PLAYER_FIRE_CD,
   PLAYER_SPEED,
   PLAYER_TURN_DELAY,
@@ -62,6 +65,8 @@ import type {
 export interface SimOptions {
   rng?: () => number;
   mode?: SimMode;
+  /** Rotates the arena order in Endless / Daily runs so each run opens somewhere new. */
+  arenaOffset?: number;
 }
 
 type DamageSource = 'bullet' | 'bomb' | 'mine' | 'debug';
@@ -80,6 +85,7 @@ interface DriveConfig {
   brake: number;
   coast: number;
   turnDelay: number;
+  cornerFactor: number;
 }
 
 type DriveResult = 'driving' | 'turning' | 'blocked';
@@ -139,6 +145,7 @@ export class GameSim {
   events: SimEvent[] = [];
 
   private readonly rng: () => number;
+  private readonly arenaOffset: number;
   private readonly playerTank: Tank;
   private nextId = 1;
   private bossSpawn = { x: CELL * 7.5, y: CELL / 2 };
@@ -150,6 +157,7 @@ export class GameSim {
     this.levelIndex = clamp(Math.round(levelIndex), 0, LEVELS.length - 1);
     this.level = getLevel(this.levelIndex);
     this.rng = opts.rng ?? Math.random;
+    this.arenaOffset = Math.abs(Math.round(opts.arenaOffset ?? 0));
 
     this.playerTank = {
       id: this.nextId++,
@@ -204,7 +212,7 @@ export class GameSim {
   }
 
   get bossName(): string {
-    return this.mode === 'endless' ? 'ARENA WARDEN' : (this.level.bossName ?? 'BOSS');
+    return this.mode !== 'campaign' ? 'ARENA WARDEN' : (this.level.bossName ?? 'BOSS');
   }
 
   get buffs() {
@@ -357,6 +365,7 @@ export class GameSim {
       brake: PLAYER_BRAKE,
       coast: PLAYER_COAST,
       turnDelay: PLAYER_TURN_DELAY,
+      cornerFactor: CORNER_SPEED_FACTOR,
     };
   }
 
@@ -366,10 +375,11 @@ export class GameSim {
       t.kind === 'scout' ? 0.08 : t.kind === 'bomber' ? 0.12 : t.kind === 'heavy' ? 0.16 : 0.22;
     return {
       maxSpeed,
-      accel: maxSpeed * 3.2,
-      brake: maxSpeed * 6.5,
-      coast: maxSpeed * 2.2,
+      accel: maxSpeed * 4.5,
+      brake: maxSpeed * 7.5,
+      coast: maxSpeed * 2.4,
       turnDelay,
+      cornerFactor: ENEMY_CORNER_SPEED_FACTOR,
     };
   }
 
@@ -419,58 +429,39 @@ export class GameSim {
     if (t.vel <= 0.01) return 'blocked';
     const result = this.moveTankAlong(t, t.moveDir, t.vel * dt, dt);
     if (result === 'blocked') t.vel = 0;
-    else if (result === 'aligned') t.vel *= 0.9;
+    else if (result === 'aligned') t.vel *= 0.985;
     return result;
   }
 
   /**
-   * Physical tank handling: acceleration, braking, coasting inertia and a short
-   * turn delay. A 90-degree turn scrubs down to cornering speed; a 180-degree
-   * turn brakes to a stop before the hull swings around.
+   * Smooth arcade handling: direction changes take effect on the same frame with a
+   * soft speed carry (no sluggish turn delay), acceleration is snappy, and
+   * releasing the stick lets the tank glide gently to a stop.
    */
   private driveTank(t: Tank, desired: Dir | -1, dt: number, cfg: DriveConfig): DriveResult {
-    const cornerSpeed = cfg.maxSpeed * CORNER_SPEED_FACTOR;
-
-    if (t.pendingDir !== -1) {
-      if (desired === t.moveDir) {
-        t.pendingDir = -1;
-        t.turnTimer = 0;
-      } else {
-        if (desired !== -1) t.pendingDir = desired;
-        const opposite = (t.pendingDir + 2) % 4 === t.moveDir;
-        const target = opposite ? 0 : cornerSpeed;
-        if (t.vel > target) t.vel = Math.max(target, t.vel - cfg.brake * dt);
-        t.turnTimer -= dt;
-        const ready = opposite ? t.vel <= 2 : t.vel <= cornerSpeed + 1;
-        this.advanceTank(t, dt);
-        if (t.turnTimer <= 0 && ready) {
-          const next = t.pendingDir;
-          t.moveDir = next;
-          t.dir = next;
-          t.pendingDir = -1;
-          if (opposite) t.vel = 0;
-        }
-        return 'turning';
-      }
-    }
-
     if (desired === -1) {
-      t.vel = Math.max(0, t.vel - cfg.coast * dt);
-      const result = this.advanceTank(t, dt);
-      return result === 'blocked' ? 'blocked' : 'driving';
+      t.pendingDir = -1;
+      t.turnTimer = 0;
+      if (t.vel > 0) t.vel = Math.max(0, t.vel - cfg.coast * dt);
+      const rolled = this.advanceTank(t, dt);
+      return rolled === 'blocked' ? 'blocked' : 'driving';
     }
 
     if (desired !== t.moveDir) {
       const opposite = (desired + 2) % 4 === t.moveDir;
-      t.pendingDir = desired;
-      t.turnTimer = cfg.turnDelay + (opposite ? 0.04 : 0);
-      const target = opposite ? 0 : cornerSpeed;
-      if (t.vel > target) t.vel = Math.max(target, t.vel - cfg.brake * dt);
-      this.advanceTank(t, dt);
-      return 'turning';
+      const carry = opposite ? cfg.cornerFactor * 0.62 : cfg.cornerFactor;
+      t.moveDir = desired;
+      t.dir = desired;
+      t.pendingDir = -1;
+      t.turnTimer = 0;
+      t.vel = Math.min(t.vel, cfg.maxSpeed * carry);
     }
 
-    t.vel = Math.min(cfg.maxSpeed, t.vel + cfg.accel * dt);
+    if (t.vel < cfg.maxSpeed) {
+      t.vel = Math.min(cfg.maxSpeed, t.vel + cfg.accel * dt);
+    } else if (t.vel > cfg.maxSpeed) {
+      t.vel = Math.max(cfg.maxSpeed, t.vel - cfg.brake * dt);
+    }
     const result = this.advanceTank(t, dt);
     return result === 'blocked' ? 'blocked' : 'driving';
   }
@@ -502,8 +493,9 @@ export class GameSim {
     this.waveState = 'active';
     this.waveTimer = 0;
 
-    if (this.mode === 'endless') {
-      const arenaIndex = Math.floor((waveNumber - 1) / ENDLESS_ARENA_WAVES) % LEVELS.length;
+    if (this.mode !== 'campaign') {
+      const arenaIndex =
+        (Math.floor((waveNumber - 1) / ENDLESS_ARENA_WAVES) + this.arenaOffset) % LEVELS.length;
       if (arenaIndex !== this.levelIndex) this.enterEndlessArena(arenaIndex);
     }
 
@@ -550,7 +542,7 @@ export class GameSim {
     let speedScale: number;
     let fireScale: number;
 
-    if (this.mode === 'endless') {
+    if (this.mode !== 'campaign') {
       const w = order.wave;
       speedScale = Math.min(1.75, 1 + w * 0.025);
       fireScale = Math.max(0.55, 1 - w * 0.018);
@@ -756,13 +748,13 @@ export class GameSim {
   }
 
   private bulletSpeedScale(): number {
-    if (this.mode === 'endless') return Math.min(1.3, 1 + this.wave * 0.015);
+    if (this.mode !== 'campaign') return Math.min(1.3, 1 + this.wave * 0.015);
     return Math.min(1.15, 1 + this.level.world * 0.03 + (this.wave - 1) * 0.02);
   }
 
   private fireIntervalScale(t: Tank): number {
     const base =
-      this.mode === 'endless'
+      this.mode !== 'campaign'
         ? Math.max(0.55, 1 - this.wave * 0.018)
         : Math.max(0.66, 1 - this.level.world * 0.04 - (this.wave - 1) * 0.045);
     return base * (t.enraged ? 0.78 : 1);
@@ -1146,7 +1138,7 @@ export class GameSim {
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     const mult = 1 + Math.min(3, this.combo - 1) * 0.5;
     const stat = ENEMY_STATS[t.kind as EnemyKind];
-    const worldBonus = this.mode === 'endless' ? 1 + Math.floor((this.wave - 1) / 3) * 0.25 : 1 + this.level.world * 0.25;
+    const worldBonus = this.mode !== 'campaign' ? 1 + Math.floor((this.wave - 1) / 3) * 0.25 : 1 + this.level.world * 0.25;
     const bossBonus = t.kind === 'boss' ? worldBonus : 1;
     const points = Math.round(stat.score * bossBonus * mult);
     this.score += points;
@@ -1220,7 +1212,15 @@ export class GameSim {
     if (p.alive) {
       for (const item of this.items) {
         if (item.life <= 0) continue;
-        if (dist(p.x, p.y, item.x, item.y) <= 34) {
+        let d = dist(p.x, p.y, item.x, item.y);
+        // Soft magnet: nearby pickups drift toward the player so grabbing them feels generous.
+        if (d > 40 && d <= PLAYER_MAGNET_RADIUS) {
+          const pull = Math.min(d - 12, PLAYER_MAGNET_SPEED * dt);
+          item.x += ((p.x - item.x) / d) * pull;
+          item.y += ((p.y - item.y) / d) * pull;
+          d = dist(p.x, p.y, item.x, item.y);
+        }
+        if (d <= 40) {
           item.life = 0;
           this.applyPickup(p, item);
           if (this.phase !== 'playing') break;
@@ -1322,7 +1322,7 @@ export class GameSim {
    */
   debugDefeatEnemies(): void {
     if (this.phase !== 'playing') return;
-    if (this.mode === 'endless') {
+    if (this.mode !== 'campaign') {
       this.debugClearWave();
       return;
     }

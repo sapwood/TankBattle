@@ -3,7 +3,10 @@ import {
   DX,
   DY,
   MINE_FUSE,
+  PLAYER_FIRE_CD,
+  PLAYER_SPEED,
   POWER_INFO,
+  RAPID_FIRE_CD,
   TANK_COLORS,
   VIEW_H,
   VIEW_W,
@@ -122,6 +125,7 @@ export class Renderer2D {
   private texts: FloatText[] = [];
   private portals: SpawnPortal[] = [];
   private tankAngles = new Map<number, number>();
+  private tankPop = new Map<number, number>();
   private exhaustAcc = 0;
   private lastDrawTime = 0;
   private shake = 0;
@@ -160,6 +164,7 @@ export class Renderer2D {
     this.texts = [];
     this.portals = [];
     this.tankAngles.clear();
+    this.tankPop.clear();
     this.exhaustAcc = 0;
     this.lastDrawTime = this.time;
     this.shake = 0;
@@ -410,8 +415,9 @@ export class Renderer2D {
     switch (e.type) {
       case 'shoot':
         if (e.team === 'player') {
-          this.spawnSparks(e.x, e.y, '#c9f8ff', 3, 40, 150, 0.18, 3);
+          this.spawnSparks(e.x, e.y, '#c9f8ff', 4, 40, 160, 0.18, 3);
           this.spawnRing(e.x, e.y, '#35e0ff', 4, 46, 0.14, 2);
+          this.tankPop.set(sim.player.id, 1);
         } else {
           const color = e.kind === 'boss' ? '#cf8bff' : '#ff5ca8';
           this.spawnRing(e.x, e.y, color, 4, 34, 0.16, 2);
@@ -431,7 +437,9 @@ export class Renderer2D {
       }
       case 'tankHit': {
         const color = e.shielded ? '#8dffb0' : TANK_COLORS[e.kind];
-        this.spawnSparks(e.x, e.y, color, e.shielded ? 4 : 8, 60, 220, 0.3, 3.5);
+        const struck = sim.tanks.find((t) => t.alive && Math.hypot(t.x - e.x, t.y - e.y) < 40);
+        if (struck) this.tankPop.set(struck.id, Math.max(this.tankPop.get(struck.id) ?? 0, 0.85));
+        this.spawnSparks(e.x, e.y, color, e.shielded ? 4 : 9, 60, 230, 0.3, 3.5);
         this.spawnRing(e.x, e.y, color, 10, e.shielded ? 54 : 36, 0.22, 2.5);
         break;
       }
@@ -514,6 +522,10 @@ export class Renderer2D {
         break;
       case 'combo':
         this.spawnStars(sim.player.x, sim.player.y - 10, '#ffe066', 4);
+        if (e.combo >= 2) {
+          const label = `COMBO ×${Number.isInteger(e.mult) ? e.mult : e.mult.toFixed(1)}`;
+          this.addText(label, sim.player.x, sim.player.y - 42, '#ffe066', 22, 0.7);
+        }
         break;
       case 'bossEnraged':
         this.spawnRing(e.x, e.y, '#e0a8ff', 36, 230, 0.55, 6);
@@ -713,6 +725,14 @@ export class Renderer2D {
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 1.7);
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 2.3);
     if (this.hurt > 0) this.hurt = Math.max(0, this.hurt - dt * 1.8);
+    if (this.tankPop.size > 0) {
+      const damp = Math.exp(-dt * 9);
+      for (const [id, value] of this.tankPop) {
+        const next = value * damp;
+        if (next < 0.02) this.tankPop.delete(id);
+        else this.tankPop.set(id, next);
+      }
+    }
 
     for (const p of this.particles) {
       p.life -= dt;
@@ -851,8 +871,27 @@ export class Renderer2D {
     // Wave spawn portals.
     this.drawPortals(ctx);
 
-    // Items.
-    for (const item of sim.items) this.drawItem(ctx, item.x, item.y, item.kind, item.life, item.id);
+    // Items: gentle bob + soft magnet sparkles drifting toward the player.
+    const me0 = sim.player;
+    for (const item of sim.items) {
+      const bob = Math.sin(this.time * 4.2 + item.id) * 2.5;
+      const dx = me0.x - item.x;
+      const dy = me0.y - item.y;
+      const d = Math.hypot(dx, dy);
+      if (me0.alive && d > 46 && d < 112) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const color = POWER_INFO[item.kind].color;
+        for (let i = 1; i <= 3; i++) {
+          const k = (this.time * 1.5 + i / 3 + item.id * 0.13) % 1;
+          const px = item.x + dx * (0.14 + k * 0.62);
+          const py = item.y + bob + dy * (0.14 + k * 0.62);
+          this.drawGlow(ctx, px, py, 5 * (1 - k * 0.55), color, 0.55 * (1 - k * 0.5));
+        }
+        ctx.restore();
+      }
+      this.drawItem(ctx, item.x, item.y + bob, item.kind, item.life, item.id);
+    }
 
     // Mines.
     for (const m of sim.mines) {
@@ -889,11 +928,27 @@ export class Renderer2D {
       if (t.alive && t.team === 'enemy' && t.aiming) this.drawAimTelegraph(ctx, t, sim);
     }
 
+    // Muzzle flash while the player's cannon is still hot.
+    const me = sim.player;
+    if (me.alive && me.cooldown > 0) {
+      const maxCd = me.rapid > 0 ? RAPID_FIRE_CD : PLAYER_FIRE_CD;
+      const heat = me.cooldown / maxCd;
+      if (heat > 0.72) {
+        const flash = (heat - 0.72) / 0.28;
+        const fx = me.x + DX[me.dir as Dir] * 25;
+        const fy = me.y + DY[me.dir as Dir] * 25;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        this.drawGlow(ctx, fx, fy, 18 + flash * 16, '#bff6ff', 0.55 * flash);
+        this.drawGlow(ctx, fx, fy, 8, '#ffffff', 0.8 * flash);
+        ctx.restore();
+      }
+    }
+
     // Tanks: enemies first, player last.
     for (const t of sim.tanks) {
       if (t.alive && t.team === 'enemy') this.drawTank(ctx, t, false);
     }
-    const me = sim.player;
     if (me.alive) this.drawTank(ctx, me, true);
 
     // Bullets.
@@ -1232,7 +1287,12 @@ export class Renderer2D {
     }
 
     ctx.rotate(angle);
-    ctx.scale(scale, scale);
+    // Soft squash & stretch: subtle stretch while rolling, punchy recoil when firing.
+    const pop = this.tankPop.get(t.id) ?? 0;
+    const speedNorm = Math.min(1, Math.abs(t.vel) / PLAYER_SPEED);
+    const squashY = 1 + speedNorm * 0.045 - pop * 0.11;
+    const squashX = 1 - speedNorm * 0.02 + pop * 0.075;
+    ctx.scale(scale * squashX, scale * squashY);
 
     // Tracks.
     for (const side of [-1, 1]) {

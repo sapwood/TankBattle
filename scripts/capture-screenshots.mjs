@@ -95,6 +95,24 @@ const shot = (page, name) => page.screenshot({ path: `${OUT_DIR}/${name}.png` })
   await page.waitForTimeout(400);
   await shot(page, 'desktop-result-endless');
 
+  // Daily Challenge: seeded arena frame + daily result card.
+  await page.goto(`${BASE_URL}/?debug=1`);
+  await waitForFonts(page);
+  await page.locator('#btn-daily').click();
+  await skipCountdown(page);
+  await page.waitForTimeout(1150);
+  await page.evaluate(() => window.__TANK_DEBUG__.clearWave());
+  await page.evaluate(() => window.__TANK_DEBUG__.skipIntermission());
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(850);
+  await page.keyboard.up('Space');
+  await shot(page, 'desktop-daily');
+
+  await page.evaluate(() => window.__TANK_DEBUG__.hurtPlayer(3));
+  await page.locator('.screen[data-screen="result"]').waitFor({ state: 'visible' });
+  await page.waitForTimeout(400);
+  await shot(page, 'desktop-result-daily');
+
   await context.close();
 }
 

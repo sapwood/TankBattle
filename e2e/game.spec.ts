@@ -281,6 +281,100 @@ test.describe('Tank Battle: Neon Arena', () => {
     expect(errors).toEqual([]);
   });
 
+  test('desktop: daily challenge runs a seeded arena, saves best and streak, and updates the menu', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Desktop flow test');
+    const errors = await collectErrors(page);
+
+    await page.goto('/?debug=1');
+    await expect(page.locator('#btn-daily')).toBeVisible();
+    await expect(page.locator('#daily-info')).toHaveText('A fresh seeded arena every day');
+
+    await page.locator('#btn-daily').click();
+    await expect(page.locator('#app')).toHaveAttribute('data-state', 'playing');
+    await skipCountdown(page);
+
+    let snap = await snapshot(page);
+    expect(snap.mode).toBe('daily');
+    expect(snap.dailyKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(snap.level as number).toBeGreaterThanOrEqual(0);
+    expect(snap.level as number).toBeLessThan(12);
+    expect(snap.wave).toBe(1);
+    expect(snap.totalWaves).toBe(0);
+    expect(snap.waveEnemies).toBe(2);
+    await expect(page.locator('#level-label')).not.toContainText('Level');
+    await expect(page.locator('#wave-chip')).toHaveText('WAVE 1');
+
+    const dbg = (action: string) =>
+      page.evaluate(
+        (name) =>
+          (
+            window as unknown as { __TANK_DEBUG__: Record<string, () => void> }
+          ).__TANK_DEBUG__[name](),
+        action,
+      );
+
+    await dbg('clearWave');
+    await dbg('skipIntermission');
+    await expect(page.locator('#wave-chip')).toHaveText('WAVE 2');
+    await dbg('clearWave');
+    await dbg('skipIntermission');
+    await expect(page.locator('#wave-chip')).toHaveText('WAVE 3');
+    snap = await snapshot(page);
+    expect(snap.wavesCleared).toBe(2);
+    expect(snap.score as number).toBeGreaterThan(0);
+    const runLevel = snap.level;
+    const runDay = snap.dailyKey;
+
+    await page.evaluate(() =>
+      (
+        window as unknown as { __TANK_DEBUG__: { hurtPlayer(n: number): void } }
+      ).__TANK_DEBUG__.hurtPlayer(3),
+    );
+    await expect(page.locator('.screen[data-screen="result"]')).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('#result-kicker')).toHaveText(/^Daily Challenge · \d{4}-\d{2}-\d{2}$/);
+    await expect(page.locator('#result-title')).toHaveText('New Daily Best!');
+    await expect(page.locator('#result-stars')).toBeHidden();
+    await expect(page.locator('.result-card.is-daily')).toBeVisible();
+    await expect(page.locator('.result-card.is-lost')).toHaveCount(0);
+    await expect(page.locator('#result-stats')).toContainText('Streak');
+    await expect(page.locator('#result-stats')).toContainText('1 day');
+    await expect(page.locator('#btn-result-primary')).toHaveText('Try Again');
+    await expect(page.locator('#btn-result-secondary')).toHaveText('Level Select');
+    await expect(page.locator('#btn-result-tertiary')).toHaveText('Quit to Menu');
+
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('neonTankArena.save.v2') ?? '{}'),
+    );
+    expect(saved.dailyBest).toBeGreaterThan(0);
+    expect(saved.dailyStreak).toBe(1);
+    expect(saved.dailyDate).toBe(runDay);
+    expect(saved.stars).toEqual({});
+    expect(saved.endlessBest).toBe(0);
+    expect(saved.highScore).toBe(saved.dailyBest);
+
+    await page.locator('#btn-result-primary').click();
+    await expect(page.locator('.screen[data-screen="result"]')).toBeHidden();
+    snap = await snapshot(page);
+    expect(snap.state).toBe('playing');
+    expect(snap.mode).toBe('daily');
+    expect(snap.wave).toBe(1);
+    expect(snap.level).toBe(runLevel);
+    await skipCountdown(page);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.screen[data-screen="pause"]')).toBeVisible();
+    await expect(page.locator('#pause-sub')).toContainText('Daily Challenge');
+    await page.locator('#btn-quit').click();
+    await expect(page.locator('.screen[data-screen="menu"]')).toBeVisible();
+    await expect(page.locator('#daily-info')).toContainText("Today's best");
+    await expect(page.locator('#daily-info')).toContainText('1-day streak');
+
+    expect(errors).toEqual([]);
+  });
+
   test('desktop: how-to, level select, settings persistence, mute, and reset', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Desktop flow test');
     const errors = await collectErrors(page);
@@ -371,7 +465,10 @@ test.describe('Tank Battle: Neon Arena', () => {
     );
     expect(afterReset.stars).toEqual({});
     expect(afterReset.unlockedLevel).toBe(0);
+    expect(afterReset.dailyBest).toBe(0);
+    expect(afterReset.dailyStreak).toBe(0);
     expect(afterReset.settings.sfx).toBe(true);
+    await expect(page.locator('#daily-info')).toHaveText('A fresh seeded arena every day');
 
     expect(errors).toEqual([]);
   });

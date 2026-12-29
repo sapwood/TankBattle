@@ -12,6 +12,7 @@ import {
   WAVE_INTERMISSION,
 } from '../src/game/constants';
 import { campaignEnemyTotal } from '../src/game/levels';
+import { dailySeed, seededRng } from '../src/game/save';
 import { GameSim } from '../src/game/simulation';
 import type { Dir, SimInput } from '../src/game/types';
 
@@ -234,95 +235,92 @@ describe('GameSim — waves', () => {
   });
 });
 
-describe('GameSim — physical tank driving', () => {
-  it('accelerates from rest to a lower capped speed instead of moving at full speed instantly', () => {
+describe('GameSim — smooth arcade tank driving', () => {
+  it('responds on the first frame and reaches top speed almost immediately', () => {
     const sim = new GameSim(0, { rng: steadyRng });
 
-    step(sim, 0.2, { dir: 0, fire: false });
+    step(sim, 0.05, { dir: 0, fire: false });
     expect(sim.player.dir).toBe(0);
     expect(sim.player.moveDir).toBe(0);
-    expect(sim.player.vel).toBeGreaterThan(PLAYER_ACCEL * 0.18);
-    expect(sim.player.vel).toBeLessThan(PLAYER_ACCEL * 0.22);
-    expect(sim.player.y).toBeLessThan(510);
-    expect(sim.player.y).toBeGreaterThan(495);
+    expect(sim.player.pendingDir).toBe(-1);
+    expect(sim.player.vel).toBeGreaterThan(PLAYER_ACCEL * 0.035);
+    expect(sim.player.vel).toBeLessThan(PLAYER_SPEED);
+    expect(sim.player.y).toBeLessThan(511);
+    expect(sim.player.y).toBeGreaterThan(505);
 
     const full = new GameSim(0, { rng: steadyRng });
-    step(full, 1.0, { dir: 0, fire: false });
+    step(full, 0.2, { dir: 0, fire: false });
     expect(full.player.vel).toBeCloseTo(PLAYER_SPEED, 1);
     expect(full.player.vel).toBeLessThanOrEqual(PLAYER_SPEED + 0.01);
-    expect(full.player.y).toBeLessThan(420);
+    expect(full.player.y).toBeLessThan(496);
+    expect(full.player.y).toBeGreaterThan(470);
   });
 
-  it('coasts with inertia after the player lets go of the controls', () => {
+  it('glides smoothly to a stop when the controls are released', () => {
     const sim = new GameSim(0, { rng: steadyRng });
-    step(sim, 0.6, { dir: 0, fire: false });
-    const before = { x: sim.player.x, y: sim.player.y, vel: sim.player.vel };
-    expect(before.vel).toBeGreaterThan(PLAYER_SPEED - 1);
+    step(sim, 0.5, { dir: 0, fire: false });
+    const before = { y: sim.player.y, vel: sim.player.vel };
+    expect(before.vel).toBeCloseTo(PLAYER_SPEED, 1);
 
-    step(sim, 0.15, IDLE);
-    expect(sim.player.vel).toBeGreaterThan(PLAYER_SPEED - PLAYER_COAST * 0.2);
+    step(sim, 0.08, IDLE);
+    expect(sim.player.vel).toBeGreaterThan(before.vel - PLAYER_COAST * 0.12);
     expect(sim.player.vel).toBeLessThan(before.vel);
-    expect(sim.player.y).toBeLessThan(before.y - 8);
+    expect(sim.player.y).toBeLessThan(before.y - 2);
 
-    step(sim, 0.8, IDLE);
+    step(sim, 0.3, IDLE);
     expect(sim.player.vel).toBe(0);
   });
 
-  it('brakes and delays turns instead of snapping to a new direction', () => {
+  it('switches direction on the same frame with a soft speed carry', () => {
     const sim = new GameSim(0, { rng: steadyRng });
-    step(sim, 0.6, { dir: 0, fire: false });
+    step(sim, 0.5, { dir: 0, fire: false });
     const xBefore = sim.player.x;
 
-    // Pressing right is a 90-degree turn: hull holds its heading while braking.
-    step(sim, 0.05, { dir: 1, fire: false });
-    expect(sim.player.dir).toBe(0);
-    expect(sim.player.moveDir).toBe(0);
-    expect(sim.player.pendingDir).toBe(1);
-    expect(sim.player.x).toBeCloseTo(xBefore, 2);
-    expect(sim.player.vel).toBeLessThan(PLAYER_SPEED);
-    expect(sim.player.vel).toBeGreaterThan(PLAYER_SPEED * CORNER_SPEED_FACTOR);
-
-    // After the turn delay it faces right and builds speed again.
-    step(sim, 0.2, { dir: 1, fire: false });
+    // 90-degree turn: new heading is live immediately, with only a tiny soft dip.
+    step(sim, 1 / 60, { dir: 1, fire: false });
     expect(sim.player.dir).toBe(1);
     expect(sim.player.moveDir).toBe(1);
     expect(sim.player.pendingDir).toBe(-1);
-    expect(sim.player.x).toBeGreaterThan(xBefore + 3);
+    expect(sim.player.x).toBeGreaterThan(xBefore + 0.5);
+    expect(sim.player.vel).toBeGreaterThan(PLAYER_SPEED * CORNER_SPEED_FACTOR);
+    expect(sim.player.vel).toBeLessThanOrEqual(PLAYER_SPEED + 0.01);
 
-    // A 180-degree reversal brakes to a stop before turning around.
+    step(sim, 0.2, { dir: 1, fire: false });
+    expect(sim.player.vel).toBeCloseTo(PLAYER_SPEED, 1);
+    expect(sim.player.x).toBeGreaterThan(xBefore + 20);
+
+    // 180-degree reversal: turns around right away and accelerates back up to speed.
     const reverse = new GameSim(0, { rng: steadyRng });
-    step(reverse, 0.6, { dir: 0, fire: false });
-    step(reverse, 0.08, { dir: 2, fire: false });
-    expect(reverse.player.moveDir).toBe(0);
-    expect(reverse.player.dir).toBe(0);
-    expect(reverse.player.pendingDir).toBe(2);
-    expect(reverse.player.vel).toBeGreaterThan(0);
-    const yAtBrake = reverse.player.y;
-    step(reverse, 0.45, { dir: 2, fire: false });
+    step(reverse, 0.5, { dir: 0, fire: false });
+    const yAtTurn = reverse.player.y;
+    step(reverse, 0.06, { dir: 2, fire: false });
     expect(reverse.player.moveDir).toBe(2);
     expect(reverse.player.dir).toBe(2);
-    expect(reverse.player.y).toBeGreaterThan(yAtBrake + 3);
+    expect(reverse.player.pendingDir).toBe(-1);
+    expect(reverse.player.vel).toBeGreaterThan(0);
+    step(reverse, 0.15, { dir: 2, fire: false });
+    expect(reverse.player.vel).toBeCloseTo(PLAYER_SPEED, 1);
+    expect(reverse.player.y).toBeGreaterThan(yAtTurn + 8);
   });
 
-  it('turns into a side corridor even when the hull stops slightly past the lane', () => {
+  it('turns into a side corridor and glides onto the lane centre', () => {
     const sim = new GameSim(0, { rng: steadyRng });
     protect(sim);
-    // Start centered in row 4 and drive up: braking overshoots row 3's centre lane.
     sim.player.x = 450;
     sim.player.y = 270;
-    step(sim, 0.55, { dir: 0, fire: false });
-    expect(sim.player.y).toBeGreaterThan(202);
-    expect(sim.player.y).toBeLessThan(218);
-    step(sim, 0.7, { dir: 1, fire: false });
+    step(sim, 0.3, { dir: 0, fire: false });
+    expect(sim.player.y).toBeGreaterThan(215);
+    expect(sim.player.y).toBeLessThan(235);
+    step(sim, 0.5, { dir: 1, fire: false });
     expect(sim.player.moveDir).toBe(1);
     expect(sim.player.x).toBeGreaterThan(495);
-    // Magnetic lane alignment settles the hull on row 3's centre line (y = 210).
+    // Soft lane alignment settles the hull on row 3's centre line (y = 210).
     expect(sim.player.y).toBeCloseTo(210, 0);
   });
 
   it('stops at arena edges without tunnelling and accepts all four directions', () => {
     const bottom = new GameSim(0, { rng: steadyRng });
-    step(bottom, 1.5, { dir: 2, fire: false });
+    step(bottom, 0.9, { dir: 2, fire: false });
     expect(bottom.player.y).toBeGreaterThan(511.5);
     expect(bottom.player.y).toBeLessThanOrEqual(512.01);
     expect(bottom.player.vel).toBe(0);
@@ -619,5 +617,89 @@ describe('GameSim — Endless Survival', () => {
       kills: 2,
     });
     expect(sim.consumeEvents().some((e) => e.type === 'levelLost')).toBe(true);
+  });
+});
+
+describe('GameSim — Daily Challenge', () => {
+  it('is deterministic for a given day and rotates the arena from the seed', () => {
+    const seed = dailySeed('2026-12-29');
+    const run = () =>
+      new GameSim(0, {
+        mode: 'daily',
+        rng: seededRng(seed),
+        arenaOffset: seed % 12,
+      });
+    const a = run();
+    const b = run();
+    expect(a.mode).toBe('daily');
+    expect(a.levelIndex).toBe(seed % 12);
+    expect(b.levelIndex).toBe(a.levelIndex);
+    expect(a.spawnQueue.map((s) => s.kind)).toEqual(b.spawnQueue.map((s) => s.kind));
+
+    protect(a);
+    protect(b);
+    step(a, 1.2, IDLE);
+    step(b, 1.2, IDLE);
+    a.debugClearWave();
+    b.debugClearWave();
+    step(a, WAVE_INTERMISSION + 0.1, IDLE);
+    step(b, WAVE_INTERMISSION + 0.1, IDLE);
+    expect(a.spawnQueue).toEqual(b.spawnQueue);
+    expect(a.waveEnemiesRemaining()).toBe(b.waveEnemiesRemaining());
+  });
+
+  it('rotates arenas across the seeded offset, names the boss, and reports a daily result on death', () => {
+    const sim = new GameSim(0, { mode: 'daily', rng: seededRng(12345), arenaOffset: 3 });
+    protect(sim);
+    expect(sim.levelIndex).toBe(3);
+    const seen = new Set<number>([sim.levelIndex]);
+    let guard = 0;
+    while (sim.wave < 6 && guard++ < 20) {
+      if (sim.waveState === 'active') {
+        sim.debugClearWave();
+      } else if (sim.waveState === 'intermission') {
+        step(sim, WAVE_INTERMISSION + 0.05, IDLE);
+        seen.add(sim.levelIndex);
+      }
+      protect(sim);
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(2);
+    expect(seen.has(3)).toBe(true);
+    expect(seen.has(4)).toBe(true);
+    step(sim, 1.7, IDLE);
+    expect(sim.bossName).toBe('ARENA WARDEN');
+
+    sim.player.invuln = 0;
+    sim.debugHurtPlayer(3);
+    expect(sim.phase).toBe('lost');
+    expect(sim.result).toMatchObject({
+      mode: 'daily',
+      won: false,
+      stars: 0,
+      totalWaves: 0,
+      wavesCleared: 5,
+    });
+  });
+});
+
+describe('GameSim — pickup magnet', () => {
+  it('pulls nearby power-ups gently toward the player and collects them softly', () => {
+    const sim = new GameSim(0, { rng: steadyRng });
+    protect(sim);
+    const { x, y } = sim.player;
+    sim.items.push({ id: 77, kind: 'rapid', x: x + 75, y: y, life: 12 });
+    sim.items.push({ id: 78, kind: 'triple', x: x, y: y - 100, life: 0.2 });
+
+    step(sim, 0.08, IDLE);
+    const pulled = sim.items.find((i) => i.id === 77);
+    expect(pulled).toBeTruthy();
+    expect(Math.hypot(pulled!.x - x, pulled!.y - y)).toBeLessThan(70);
+    expect(sim.player.rapid).toBe(0);
+
+    step(sim, 0.2, IDLE);
+    expect(sim.items.some((i) => i.id === 77)).toBe(false);
+    expect(sim.player.rapid).toBeGreaterThan(0);
+    // Items outside the magnet radius stay put (the second one expires untouched).
+    expect(sim.player.triple).toBe(0);
   });
 });
