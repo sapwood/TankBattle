@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b24" />
+    <meta
+      name="description"
+      content="Tank Battle: Neon Arena — a friendly neon tank arcade adventure for kids and families. 12 levels, bosses, power-ups, and touch controls."
+    />
+    <meta property="og:title" content="Tank Battle: Neon Arena" />
+    <meta property="og:description" content="Roll out, power up, and light up the grid! A kid-friendly neon tank arcade adventure." />
+    <meta property="og:type" content="website" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>Tank Battle: Neon Arena</title>
+  </head>
+  <body>
+    <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-heart" viewBox="0 0 24 24">
+        <path d="M12 21s-7.5-4.6-10-9.2C.3 8.4 2.4 4.5 6.3 4.5c2.2 0 3.8 1.1 4.7 2.7.9-1.6 2.5-2.7 4.7-2.7 3.9 0 6 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" />
+      </symbol>
+      <symbol id="i-star" viewBox="0 0 24 24">
+        <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <path d="M7 10V7a5 5 0 0 1 10 0v3h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h2zm2 0h6V7a3 3 0 0 0-6 0v3z" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z" />
+      </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <rect x="6" y="4" width="4.5" height="16" rx="1.5" />
+        <rect x="13.5" y="4" width="4.5" height="16" rx="1.5" />
+      </symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="8" height="8" rx="2" />
+        <rect x="13" y="3" width="8" height="8" rx="2" />
+        <rect x="3" y="13" width="8" height="8" rx="2" />
+        <rect x="13" y="13" width="8" height="8" rx="2" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v16H5.5A2.5 2.5 0 0 0 3 21.5V5.5z" />
+        <path d="M13 3h5.5A2.5 2.5 0 0 1 21 5.5v16a2.5 2.5 0 0 0-2.5-2.5H13V3z" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </g>
+        <g fill="currentColor">
+          <circle cx="8" cy="7" r="2.6" />
+          <circle cx="15" cy="12" r="2.6" />
+          <circle cx="10" cy="17" r="2.6" />
+        </g>
+      </symbol>
+      <symbol id="i-sound-on" viewBox="0 0 24 24">
+        <path d="M4 9v6h4l5 4V5L8 9H4z" />
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+        </g>
+      </symbol>
+      <symbol id="i-sound-off" viewBox="0 0 24 24">
+        <path d="M4 9v6h4l5 4V5L8 9H4z" />
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M17 9l5 6M22 9l-5 6" />
+        </g>
+      </symbol>
+      <symbol id="i-back" viewBox="0 0 24 24">
+        <path d="M11.3 4.3 3.9 11.7a1 1 0 0 0 0 1.4l7.4 7.4a1 1 0 0 0 1.4-1.4L6.4 13H20a1 1 0 1 0 0-2H6.4l6.3-6.3a1 1 0 0 0-1.4-1.4z" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24">
+        <path d="M9.3 4.3a1 1 0 0 1 1.4 0l7 7a1 1 0 0 1 0 1.4l-7 7a1 1 0 0 1-1.4-1.4L15.6 12 9.3 5.7a1 1 0 0 1 0-1.4z" />
+      </symbol>
+      <symbol id="i-home" viewBox="0 0 24 24">
+        <path d="M12 3 2.6 10.7a1 1 0 0 0 .64 1.77H5v7.03A1.5 1.5 0 0 0 6.5 21h4V15h3v6h4a1.5 1.5 0 0 0 1.5-1.5v-7.03h1.76a1 1 0 0 0 .64-1.77L12 3z" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M12 4a8 8 0 1 0 7.75 10h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.68 4.22 1.78L13 11h8V3l-2.9 2.9A7.96 7.96 0 0 0 12 4z" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v4.7l3.3 2-1.1 1.8L11 12.8V7h2z" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" />
+      </symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24">
+        <path d="M13 2 4 14h6l-1 8 9-12h-6z" />
+      </symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24">
+        <path d="M6 4h12v2h3v3a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16.9V19h4v2H7v-2h4v-2.1A6 6 0 0 1 7.6 14 5 5 0 0 1 3 9V6h3V4zm0 4H5v1a3 3 0 0 0 2 2.8V8zm12 0v3.8A3 3 0 0 0 20 9V8h-2z" />
+      </symbol>
+      <symbol id="i-crown" viewBox="0 0 24 24">
+        <path d="M3 7.5 8 11l4-7 4 7 5-3.5-2 10.5H5L3 7.5zm4 12.5h10v2H7v-2z" />
+      </symbol>
+    </svg>
+
+    <div id="app" data-state="menu">
+      <div class="ambient" aria-hidden="true"></div>
+
+      <div class="frame" id="frame">
+        <header class="hud" id="hud" aria-label="Game status">
+          <div class="hud-level">
+            <span class="world-dot" id="world-dot"></span>
+            <div class="hud-level-text">
+              <span class="eyebrow" id="world-name">Cyan Courtyard</span>
+              <strong id="level-label">Level 1 · First Sparks</strong>
+            </div>
+          </div>
+          <div class="hud-center">
+            <div class="hearts" id="hearts" role="img" aria-label="Hearts remaining"></div>
+            <div class="buffs" id="buffs" aria-label="Active power-ups"></div>
+          </div>
+          <div class="hud-actions">
+            <div class="score-box">
+              <span class="eyebrow">Score</span>
+              <strong id="score">0</strong>
+              <span class="combo-chip" id="combo-chip" hidden>×1</span>
+            </div>
+            <button type="button" class="icon-btn" id="mute-btn" aria-label="Mute sound" title="Mute sound">
+              <svg class="icon" aria-hidden="true"><use href="#i-sound-on" /></svg>
+            </button>
+            <button type="button" class="icon-btn" id="pause-btn" aria-label="Pause game" title="Pause (Esc)">
+              <svg class="icon" aria-hidden="true"><use href="#i-pause" /></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="stage-wrap" id="stage-wrap">
+          <div class="stage" id="stage">
+            <canvas id="game-canvas" width="960" height="540" role="img" aria-label="Neon tank arena playfield"></canvas>
+            <div class="boss-bar" id="boss-bar" hidden>
+              <div class="boss-bar-head">
+                <span class="boss-badge">BOSS</span>
+                <span id="boss-name">CAPTAIN GLITCH</span>
+              </div>
+              <div class="boss-track" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="boss-track">
+                <i id="boss-fill"></i>
+              </div>
+            </div>
+            <div class="hint" id="hint" role="status" aria-live="polite" hidden></div>
+          </div>
+
+          <div class="touch-deck" id="touch-deck" aria-hidden="true">
+            <div class="joystick" id="joystick">
+              <span class="joy-arrow joy-up">▲</span>
+              <span class="joy-arrow joy-right">▶</span>
+              <span class="joy-arrow joy-down">▼</span>
+              <span class="joy-arrow joy-left">◀</span>
+              <div class="joystick-knob" id="joystick-knob"></div>
+            </div>
+            <button type="button" class="fire-btn" id="fire-btn" tabindex="-1" aria-label="Fire">
+              <span class="fire-ring"></span>
+              <span class="fire-label">FIRE</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="key-hints" id="key-hints">
+          <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> / <kbd>WASD</kbd> move</span>
+          <span><kbd>SPACE</kbd> fire</span>
+          <span><kbd>ESC</kbd> pause</span>
+        </p>
+      </div>
+
+      <div class="screen-layer" id="screen-layer">
+        <!-- Main menu -->
+        <section class="screen screen-menu" data-screen="menu" hidden aria-labelledby="game-title">
+          <div class="menu-inner">
+            <div class="brand">
+              <span class="brand-kicker">Kid-friendly neon arcade</span>
+              <h1 class="brand-title" id="game-title">
+                <span>Tank Battle</span>
+                <strong>Neon Arena</strong>
+              </h1>
+              <p class="brand-tagline">Roll out, power up, and light up the grid!</p>
+            </div>
+
+            <div class="menu-card">
+              <button type="button" class="btn btn-primary btn-play" id="btn-play">
+                <span class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-play" /></svg></span>
+                <span class="btn-play-text">
+                  <strong id="play-label">Start Adventure</strong>
+                  <small id="play-sub">Level 1 · First Sparks</small>
+                </span>
+                <svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </button>
+
+              <div class="menu-row">
+                <button type="button" class="btn btn-secondary" id="btn-levels">
+                  <svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Level Select
+                </button>
+                <button type="button" class="btn btn-secondary" id="btn-howto">
+                  <svg class="icon" aria-hidden="true"><use href="#i-book" /></svg>How to Play
+                </button>
+              </div>
+
+              <div class="menu-meta">
+                <span class="meta-pill">
+                  <svg class="icon icon-star" aria-hidden="true"><use href="#i-star" /></svg>
+                  <span id="menu-stars">0 / 36 stars</span>
+                </span>
+                <span class="meta-pill">
+                  <svg class="icon" aria-hidden="true"><use href="#i-trophy" /></svg>
+                  <span id="menu-highscore">High score 0</span>
+                </span>
+                <button type="button" class="btn btn-ghost btn-small" id="btn-settings-menu">
+                  <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg>Settings
+                </button>
+              </div>
+            </div>
+
+            <p class="menu-footnote">No downloads. No accounts. Just tanks. <span>·</span> Plays offline too!</p>
+          </div>
+        </section>
+
+        <!-- Level select -->
+        <section class="screen screen-panel" data-screen="levels" hidden aria-labelledby="levels-title">
+          <div class="panel panel-wide">
+            <header class="panel-head">
+              <button type="button" class="btn btn-ghost btn-small" id="btn-levels-back">
+                <svg class="icon" aria-hidden="true"><use href="#i-back" /></svg>Menu
+              </button>
+              <div class="panel-title">
+                <h2 id="levels-title">Level Select</h2>
+                <p>Collect all 3 stars in every arena.</p>
+              </div>
+              <span class="meta-pill">
+                <svg class="icon icon-star" aria-hidden="true"><use href="#i-star" /></svg>
+                <span id="levels-total">0 / 36</span>
+              </span>
+            </header>
+            <div class="level-grid" id="level-grid"></div>
+          </div>
+        </section>
+
+        <!-- How to play -->
+        <section class="screen screen-panel" data-screen="howto" hidden aria-labelledby="howto-title">
+          <div class="panel panel-wide">
+            <header class="panel-head">
+              <button type="button" class="btn btn-ghost btn-small" id="btn-howto-back">
+                <svg class="icon" aria-hidden="true"><use href="#i-back" /></svg>Menu
+              </button>
+              <div class="panel-title">
+                <h2 id="howto-title">How to Play</h2>
+                <p>Simple to learn. Starry to master.</p>
+              </div>
+              <span class="head-spacer"></span>
+            </header>
+
+            <div class="howto-grid">
+              <article class="howto-card">
+                <span class="howto-badge badge-cyan">1</span>
+                <h3>Move &amp; Fire</h3>
+                <ul class="howto-list">
+                  <li><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd></span><em>Keyboard</em></li>
+                  <li><span><kbd>SPACE</kbd> or <kbd>J</kbd></span><em>Fire (hold it!)</em></li>
+                  <li><span><kbd>ESC</kbd> or <kbd>P</kbd></span><em>Pause</em></li>
+                  <li><span>Left pad + <strong>FIRE</strong></span><em>Touch</em></li>
+                  <li><span>Stick / D-pad + <strong>A</strong></span><em>Gamepad</em></li>
+                </ul>
+              </article>
+
+              <article class="howto-card">
+                <span class="howto-badge badge-pink">2</span>
+                <h3>Grab Power-Ups</h3>
+                <ul class="power-list">
+                  <li>
+                    <span class="pdot pdot-triple">T</span>
+                    <div><strong>Triple Shot</strong><small>Three shots at once for 10 seconds.</small></div>
+                  </li>
+                  <li>
+                    <span class="pdot pdot-rapid">R</span>
+                    <div><strong>Rapid Fire</strong><small>Shoot much faster for 10 seconds.</small></div>
+                  </li>
+                  <li>
+                    <span class="pdot pdot-shield">S</span>
+                    <div><strong>Shield</strong><small>Blocks every hit for 8 seconds.</small></div>
+                  </li>
+                  <li>
+                    <span class="pdot pdot-bomb">B</span>
+                    <div><strong>Mega Bomb</strong><small>Blasts every enemy on the field!</small></div>
+                  </li>
+                  <li>
+                    <span class="pdot pdot-life">H</span>
+                    <div><strong>Extra Heart</strong><small>Restores one heart, up to five.</small></div>
+                  </li>
+                </ul>
+              </article>
+
+              <article class="howto-card">
+                <span class="howto-badge badge-gold">3</span>
+                <h3>Earn 3 Stars</h3>
+                <ul class="star-rules">
+                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Win the arena</strong><small>Clear every enemy tank.</small></div></li>
+                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Keep every heart</strong><small>Take no damage during the level.</small></div></li>
+                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Beat the par time</strong><small>Finish before the target time.</small></div></li>
+                </ul>
+              </article>
+
+              <article class="howto-card">
+                <span class="howto-badge badge-violet">4</span>
+                <h3>Know Your Foes</h3>
+                <ul class="foe-list">
+                  <li><span class="foe-dot" style="--fc: #ffd23f"></span><div><strong>Scout</strong><small>Fast and zippy. One hit pops it.</small></div></li>
+                  <li><span class="foe-dot" style="--fc: #5ee06a"></span><div><strong>Brute</strong><small>Slow with 3 pips of armor.</small></div></li>
+                  <li><span class="foe-dot" style="--fc: #ff8a3d"></span><div><strong>Bomber</strong><small>Drops mines — watch the orange ring!</small></div></li>
+                  <li><span class="foe-dot foe-boss" style="--fc: #c77dff"></span><div><strong>Boss</strong><small>Every third arena. Dodge the triple shots!</small></div></li>
+                </ul>
+                <p class="howto-tip">Enemies flash a dotted aim line before firing. Step out of the lane or hide behind a block!</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section class="screen screen-panel" data-screen="settings" hidden aria-labelledby="settings-title">
+          <div class="panel panel-narrow">
+            <header class="panel-head">
+              <button type="button" class="btn btn-ghost btn-small" id="btn-settings-back">
+                <svg class="icon" aria-hidden="true"><use href="#i-back" /></svg><span id="settings-back-label">Menu</span>
+              </button>
+              <div class="panel-title">
+                <h2 id="settings-title">Settings</h2>
+                <p>Tune the sound and motion.</p>
+              </div>
+              <span class="head-spacer"></span>
+            </header>
+
+            <div class="setting-list">
+              <label class="setting-row">
+                <span class="setting-text"><strong>Music</strong><small>Bouncy synth soundtrack</small></span>
+                <span class="switch"><input type="checkbox" id="set-music" /><i></i></span>
+              </label>
+              <label class="setting-row">
+                <span class="setting-text"><strong>Sound effects</strong><small>Shots, pickups, and explosions</small></span>
+                <span class="switch"><input type="checkbox" id="set-sfx" /><i></i></span>
+              </label>
+              <label class="setting-row setting-slider">
+                <span class="setting-text"><strong>Music volume</strong></span>
+                <input type="range" id="set-music-vol" min="0" max="100" step="5" aria-label="Music volume" />
+              </label>
+              <label class="setting-row setting-slider">
+                <span class="setting-text"><strong>Sound volume</strong></span>
+                <input type="range" id="set-sfx-vol" min="0" max="100" step="5" aria-label="Sound effects volume" />
+              </label>
+              <label class="setting-row">
+                <span class="setting-text"><strong>Screen shake</strong><small>Camera thump on big booms</small></span>
+                <span class="switch"><input type="checkbox" id="set-shake" /><i></i></span>
+              </label>
+              <label class="setting-row">
+                <span class="setting-text"><strong>Reduce motion</strong><small>Calmer effects and menus</small></span>
+                <span class="switch"><input type="checkbox" id="set-motion" /><i></i></span>
+              </label>
+            </div>
+
+            <div class="danger-zone">
+              <button type="button" class="btn btn-ghost btn-small btn-danger" id="btn-reset-progress">
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh" /></svg><span id="reset-label">Reset progress</span>
+              </button>
+              <p id="settings-note" role="status" aria-live="polite">Clears stars and unlocked levels on this device. Settings stay.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pause -->
+        <section class="screen screen-modal" data-screen="pause" hidden aria-labelledby="pause-title">
+          <div class="modal-card">
+            <span class="modal-kicker">Take a breather</span>
+            <h2 id="pause-title">Paused</h2>
+            <p class="modal-sub" id="pause-sub">Level 1 · First Sparks</p>
+            <div class="stack">
+              <button type="button" class="btn btn-primary" id="btn-resume">
+                <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>Resume
+              </button>
+              <div class="menu-row">
+                <button type="button" class="btn btn-secondary" id="btn-restart">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh" /></svg>Restart
+                </button>
+                <button type="button" class="btn btn-secondary" id="btn-pause-settings">
+                  <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg>Settings
+                </button>
+              </div>
+              <button type="button" class="btn btn-ghost" id="btn-quit">
+                <svg class="icon" aria-hidden="true"><use href="#i-home" /></svg>Quit to Menu
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Result -->
+        <section class="screen screen-modal" data-screen="result" hidden aria-labelledby="result-title">
+          <div class="modal-card result-card">
+            <span class="modal-kicker" id="result-kicker">Level Complete</span>
+            <h2 id="result-title">Arena Cleared!</h2>
+            <div class="result-stars" id="result-stars" aria-label="Stars earned"></div>
+            <p class="result-msg" id="result-message"></p>
+            <div class="result-stats" id="result-stats"></div>
+            <p class="result-bonus" id="result-bonus"></p>
+            <div class="stack">
+              <button type="button" class="btn btn-primary" id="btn-result-primary">Next Level</button>
+              <div class="menu-row">
+                <button type="button" class="btn btn-secondary" id="btn-result-secondary">Replay</button>
+                <button type="button" class="btn btn-ghost" id="btn-result-tertiary">Level Select</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="fatal" id="fatal" hidden role="alert">
+        <div class="modal-card">
+          <span class="modal-kicker">Oh no!</span>
+          <h2>Couldn’t start the game</h2>
+          <p class="result-msg" id="fatal-message">Please try refreshing the page in a modern browser.</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

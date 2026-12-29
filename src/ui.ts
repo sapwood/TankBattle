@@ -1,0 +1,743 @@
+import { POWER_INFO, START_HEARTS } from './game/constants';
+import { getLevel, LEVELS, TOTAL_STARS, WORLDS } from './game/levels';
+import {
+  DEFAULT_SETTINGS,
+  hasProgress,
+  isLevelUnlocked,
+  totalStars,
+  type SaveData,
+  type Settings,
+} from './game/save';
+import type { LevelResult } from './game/types';
+
+export type ScreenName = 'menu' | 'levels' | 'howto' | 'settings' | 'pause' | 'result';
+export type SettingsReturn = 'menu' | 'pause';
+
+export interface HudModel {
+  levelIndex: number;
+  score: number;
+  hp: number;
+  combo: number;
+  mult: number;
+  triple: number;
+  rapid: number;
+  shield: number;
+  boss: { name: string; hp: number; maxHp: number; enraged: boolean } | null;
+}
+
+export interface ResultView {
+  levelIndex: number;
+  result: LevelResult;
+  isFinal: boolean;
+  newBestStars: boolean;
+  newBestScore: boolean;
+  unlockedNew: boolean;
+}
+
+export interface UIBindings {
+  onPlay(): void;
+  onPickLevel(index: number): void;
+  onResume(): void;
+  onRestart(): void;
+  onRetry(): void;
+  onNext(): void;
+  onQuit(): void;
+  onShowMenu(): void;
+  onLevels(): void;
+  onHowTo(): void;
+  onSettingsChanged(settings: Settings): void;
+  onResetProgress(): void;
+  onPause(): void;
+  onToggleMute(): void;
+  onUiSound(): void;
+}
+
+const NOTE_DEFAULT = 'Clears stars and unlocked levels on this device. Settings stay.';
+const NOTE_ARMED = 'This erases all stars and unlocked levels on this device. Tap again to confirm.';
+const NOTE_RESET = 'Progress cleared. A fresh adventure awaits!';
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing required element #${id}`);
+  return el as T;
+}
+
+function makeIcon(id: string, extraClass = ''): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', extraClass ? `icon ${extraClass}` : 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#${id}`);
+  svg.appendChild(use);
+  return svg;
+}
+
+function formatNumber(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}
+
+function formatMult(mult: number): string {
+  return Number.isInteger(mult) ? `×${mult}` : `×${mult.toFixed(1)}`;
+}
+
+function statCell(label: string, value: string, sub?: string, good = false, subGood = false): HTMLElement {
+  const cell = document.createElement('div');
+  cell.className = 'stat-cell';
+  const l = document.createElement('span');
+  l.textContent = label;
+  const v = document.createElement('strong');
+  v.textContent = value;
+  if (good) v.classList.add('good');
+  cell.append(l, v);
+  if (sub) {
+    const em = document.createElement('em');
+    em.textContent = sub;
+    if (subGood) em.style.color = '#8dffb0';
+    cell.appendChild(em);
+  }
+  return cell;
+}
+
+interface BuffRef {
+  fill: HTMLElement;
+  time: HTMLElement;
+  duration: number;
+}
+
+/**
+ * Owns every DOM overlay: menu flow, level select, settings, pause, results and HUD.
+ * Renderer / simulation never touch the DOM directly.
+ */
+export class GameUI {
+  private readonly b: UIBindings;
+  private readonly screens = new Map<ScreenName, HTMLElement>();
+  private current: ScreenName | null = null;
+
+  // Menu
+  private readonly btnPlay = byId<HTMLButtonElement>('btn-play');
+  private readonly playLabel = byId<HTMLElement>('play-label');
+  private readonly playSub = byId<HTMLElement>('play-sub');
+  private readonly btnLevels = byId<HTMLButtonElement>('btn-levels');
+  private readonly btnHowto = byId<HTMLButtonElement>('btn-howto');
+  private readonly btnSettingsMenu = byId<HTMLButtonElement>('btn-settings-menu');
+  private readonly menuStars = byId<HTMLElement>('menu-stars');
+  private readonly menuHighscore = byId<HTMLElement>('menu-highscore');
+
+  // Level select
+  private readonly btnLevelsBack = byId<HTMLButtonElement>('btn-levels-back');
+  private readonly levelsTotal = byId<HTMLElement>('levels-total');
+  private readonly levelGrid = byId<HTMLElement>('level-grid');
+
+  // How to play
+  private readonly btnHowtoBack = byId<HTMLButtonElement>('btn-howto-back');
+
+  // Settings
+  private readonly btnSettingsBack = byId<HTMLButtonElement>('btn-settings-back');
+  private readonly settingsBackLabel = byId<HTMLElement>('settings-back-label');
+  private readonly musicInput = byId<HTMLInputElement>('set-music');
+  private readonly sfxInput = byId<HTMLInputElement>('set-sfx');
+  private readonly musicVol = byId<HTMLInputElement>('set-music-vol');
+  private readonly sfxVol = byId<HTMLInputElement>('set-sfx-vol');
+  private readonly shakeInput = byId<HTMLInputElement>('set-shake');
+  private readonly motionInput = byId<HTMLInputElement>('set-motion');
+  private readonly btnReset = byId<HTMLButtonElement>('btn-reset-progress');
+  private readonly resetLabel = byId<HTMLElement>('reset-label');
+  private readonly settingsNote = byId<HTMLElement>('settings-note');
+
+  // Pause
+  private readonly btnResume = byId<HTMLButtonElement>('btn-resume');
+  private readonly btnRestart = byId<HTMLButtonElement>('btn-restart');
+  private readonly btnPauseSettings = byId<HTMLButtonElement>('btn-pause-settings');
+  private readonly btnQuit = byId<HTMLButtonElement>('btn-quit');
+  private readonly pauseSub = byId<HTMLElement>('pause-sub');
+
+  // Result
+  private readonly resultCard = document.querySelector<HTMLElement>('.result-card')!;
+  private readonly resultKicker = byId<HTMLElement>('result-kicker');
+  private readonly resultTitle = byId<HTMLElement>('result-title');
+  private readonly resultStars = byId<HTMLElement>('result-stars');
+  private readonly resultMessage = byId<HTMLElement>('result-message');
+  private readonly resultStats = byId<HTMLElement>('result-stats');
+  private readonly resultBonus = byId<HTMLElement>('result-bonus');
+  private readonly btnResultPrimary = byId<HTMLButtonElement>('btn-result-primary');
+  private readonly btnResultSecondary = byId<HTMLButtonElement>('btn-result-secondary');
+  private readonly btnResultTertiary = byId<HTMLButtonElement>('btn-result-tertiary');
+
+  // HUD
+  private readonly muteBtn = byId<HTMLButtonElement>('mute-btn');
+  private readonly muteUse = this.muteBtn.querySelector('use')!;
+  private readonly pauseBtn = byId<HTMLButtonElement>('pause-btn');
+  private readonly scoreEl = byId<HTMLElement>('score');
+  private readonly comboEl = byId<HTMLElement>('combo-chip');
+  private readonly heartsEl = byId<HTMLElement>('hearts');
+  private readonly buffsEl = byId<HTMLElement>('buffs');
+  private readonly worldDot = byId<HTMLElement>('world-dot');
+  private readonly worldName = byId<HTMLElement>('world-name');
+  private readonly levelLabel = byId<HTMLElement>('level-label');
+  private readonly bossBar = byId<HTMLElement>('boss-bar');
+  private readonly bossName = byId<HTMLElement>('boss-name');
+  private readonly bossFill = byId<HTMLElement>('boss-fill');
+  private readonly bossTrack = byId<HTMLElement>('boss-track');
+  private readonly hintEl = byId<HTMLElement>('hint');
+
+  private settings: Settings = { ...DEFAULT_SETTINGS };
+  private settingsReturn: SettingsReturn = 'menu';
+  private resetArmed = false;
+  private resetTimer: number | null = null;
+  private resultActions: { primary: () => void; secondary: () => void; tertiary: () => void } | null =
+    null;
+
+  // HUD signatures keep per-frame DOM writes to a minimum.
+  private heartSig = '';
+  private buffKindsSig = '';
+  private buffRefs: BuffRef[] = [];
+  private scoreSig = '';
+  private comboSig = '';
+  private bossSig = '';
+  private bossPctSig = '';
+  private muteSig = '';
+
+  constructor(bindings: UIBindings) {
+    this.b = bindings;
+
+    document.querySelectorAll<HTMLElement>('.screen').forEach((el) => {
+      const name = el.dataset.screen as ScreenName | undefined;
+      if (name) this.screens.set(name, el);
+    });
+
+    this.bindButtons();
+    this.bindSettings();
+    window.addEventListener('keydown', this.handleKeyDown);
+  }
+
+  get currentScreen(): ScreenName | null {
+    return this.current;
+  }
+
+  // ------------------------------------------------------------- bindings
+
+  private bindButtons(): void {
+    const bind = (el: HTMLElement, fn: () => void): void => {
+      el.addEventListener('click', () => {
+        this.b.onUiSound();
+        fn();
+      });
+    };
+
+    bind(this.btnPlay, () => this.b.onPlay());
+    bind(this.btnLevels, () => this.b.onLevels());
+    bind(this.btnHowto, () => this.b.onHowTo());
+    bind(this.btnSettingsMenu, () => this.openSettings('menu'));
+
+    bind(this.btnLevelsBack, () => this.b.onShowMenu());
+    bind(this.btnHowtoBack, () => this.b.onShowMenu());
+    bind(this.btnSettingsBack, () => this.closeSettings());
+
+    bind(this.btnResume, () => this.b.onResume());
+    bind(this.btnRestart, () => this.b.onRestart());
+    bind(this.btnPauseSettings, () => this.openSettings('pause'));
+    bind(this.btnQuit, () => this.b.onQuit());
+
+    bind(this.btnResultPrimary, () => this.resultActions?.primary());
+    bind(this.btnResultSecondary, () => this.resultActions?.secondary());
+    bind(this.btnResultTertiary, () => this.resultActions?.tertiary());
+
+    bind(this.pauseBtn, () => this.b.onPause());
+    bind(this.muteBtn, () => this.b.onToggleMute());
+    bind(this.btnReset, () => this.handleResetClick());
+  }
+
+  private bindSettings(): void {
+    const checkboxes = [this.musicInput, this.sfxInput, this.shakeInput, this.motionInput];
+    for (const input of checkboxes) input.addEventListener('change', () => this.emitSettings());
+    for (const input of [this.musicVol, this.sfxVol]) {
+      input.addEventListener('input', () => this.emitSettings());
+    }
+  }
+
+  private emitSettings(): void {
+    this.settings = {
+      ...this.settings,
+      music: this.musicInput.checked,
+      sfx: this.sfxInput.checked,
+      musicVolume: Number(this.musicVol.value) / 100,
+      sfxVolume: Number(this.sfxVol.value) / 100,
+      reduceMotion: this.motionInput.checked,
+      screenShake: this.shakeInput.checked,
+    };
+    this.b.onSettingsChanged({ ...this.settings });
+  }
+
+  syncSettings(settings: Settings): void {
+    this.settings = { ...settings };
+    this.musicInput.checked = settings.music;
+    this.sfxInput.checked = settings.sfx;
+    this.musicVol.value = String(Math.round(settings.musicVolume * 100));
+    this.sfxVol.value = String(Math.round(settings.sfxVolume * 100));
+    this.motionInput.checked = settings.reduceMotion;
+    this.shakeInput.checked = settings.screenShake;
+  }
+
+  private handleResetClick(): void {
+    if (!this.resetArmed) {
+      this.resetArmed = true;
+      this.btnReset.classList.add('is-armed');
+      this.resetLabel.textContent = 'Tap again to erase';
+      this.settingsNote.textContent = NOTE_ARMED;
+      this.settingsNote.style.color = '#ffb7cc';
+      if (this.resetTimer !== null) window.clearTimeout(this.resetTimer);
+      this.resetTimer = window.setTimeout(() => this.resetResetState(), 3500);
+      return;
+    }
+    if (this.resetTimer !== null) {
+      window.clearTimeout(this.resetTimer);
+      this.resetTimer = null;
+    }
+    this.resetArmed = false;
+    this.btnReset.classList.remove('is-armed');
+    this.resetLabel.textContent = 'Reset progress';
+    this.b.onResetProgress();
+    this.settingsNote.textContent = NOTE_RESET;
+    this.settingsNote.style.color = '#8dffb0';
+  }
+
+  private resetResetState(): void {
+    if (this.resetTimer !== null) {
+      window.clearTimeout(this.resetTimer);
+      this.resetTimer = null;
+    }
+    this.resetArmed = false;
+    this.btnReset.classList.remove('is-armed');
+    this.resetLabel.textContent = 'Reset progress';
+    this.settingsNote.textContent = NOTE_DEFAULT;
+    this.settingsNote.style.color = '';
+  }
+
+  // ---------------------------------------------------------- screen flow
+
+  show(screen: ScreenName | null): void {
+    this.current = screen;
+    for (const [name, el] of this.screens) el.hidden = name !== screen;
+
+    if (!screen) {
+      delete document.body.dataset.screen;
+      const active = document.activeElement as HTMLElement | null;
+      active?.blur?.();
+      return;
+    }
+
+    const container = this.screens.get(screen);
+    if (!container) return;
+    document.body.dataset.screen = screen;
+    container.scrollTop = 0;
+
+    let target: HTMLElement | null = null;
+    if (screen === 'levels') {
+      target = this.levelGrid.querySelector<HTMLElement>('.level-card:not(:disabled)');
+    } else if (screen === 'pause') {
+      target = this.btnResume;
+    } else if (screen === 'result') {
+      target = this.btnResultPrimary;
+    } else if (screen === 'menu') {
+      target = this.btnPlay;
+    }
+    if (!target) {
+      target = container.querySelector<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), [href]',
+      );
+    }
+    target?.focus({ preventScroll: true });
+  }
+
+  openSettings(returnTo: SettingsReturn): void {
+    this.settingsReturn = returnTo;
+    this.settingsBackLabel.textContent = returnTo === 'pause' ? 'Back to Pause' : 'Back to Menu';
+    this.resetResetState();
+    this.show('settings');
+  }
+
+  private closeSettings(): void {
+    if (this.settingsReturn === 'pause') {
+      this.show('pause');
+    } else {
+      this.b.onShowMenu();
+    }
+  }
+
+  handleBack(): boolean {
+    if (this.current === null) return false;
+    if (this.current === 'settings') {
+      this.closeSettings();
+      return true;
+    }
+    if (this.current === 'levels' || this.current === 'howto') {
+      this.b.onShowMenu();
+      return true;
+    }
+    if (this.current === 'pause') {
+      this.b.onResume();
+      return true;
+    }
+    if (this.current === 'menu') return false;
+    return true;
+  }
+
+  private handleKeyDown = (event: KeyboardEvent): void => {
+    if (this.current === null) return;
+
+    if (event.code === 'Escape' || (event.code === 'KeyP' && this.current === 'pause')) {
+      if (!event.repeat) {
+        event.preventDefault();
+        this.handleBack();
+      }
+      return;
+    }
+
+    if (event.code !== 'Tab') return;
+    const container = this.screens.get(this.current);
+    if (!container) return;
+    const focusables = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), [href], select, textarea',
+      ),
+    ).filter((el) => el.getClientRects().length > 0);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !container.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !container.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  // ------------------------------------------------------------ renderers
+
+  renderMenu(save: SaveData): void {
+    const total = totalStars(save);
+    this.menuStars.textContent = `${total} / ${TOTAL_STARS} stars`;
+    this.menuHighscore.textContent = `High score ${formatNumber(save.highScore)}`;
+    const started = hasProgress(save);
+    const index = Math.min(save.unlockedLevel, LEVELS.length - 1);
+    const def = getLevel(index);
+    this.playLabel.textContent = started ? 'Continue Adventure' : 'Start Adventure';
+    this.playSub.textContent = `Level ${def.id} · ${def.name}`;
+  }
+
+  renderLevels(save: SaveData): void {
+    this.levelsTotal.textContent = `${totalStars(save)} / ${TOTAL_STARS}`;
+    this.levelGrid.replaceChildren();
+
+    LEVELS.forEach((def, index) => {
+      const world = WORLDS[def.world] ?? WORLDS[0];
+      const unlocked = isLevelUnlocked(save, index);
+      const stars = save.stars[String(def.id)] ?? 0;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'level-card';
+      card.style.setProperty('--wc', world.accent);
+
+      if (def.bossName) {
+        const badge = document.createElement('span');
+        badge.className = 'level-boss';
+        badge.append(makeIcon('i-crown'), 'BOSS');
+        card.appendChild(badge);
+      }
+
+      const num = document.createElement('span');
+      num.className = 'level-num';
+      num.textContent = `LEVEL ${String(def.id).padStart(2, '0')}`;
+      const worldEl = document.createElement('span');
+      worldEl.className = 'level-world';
+      worldEl.textContent = world.name;
+      const name = document.createElement('strong');
+      name.className = 'level-name';
+      name.textContent = def.name;
+      card.append(num, worldEl, name);
+
+      if (unlocked) {
+        const starRow = document.createElement('span');
+        starRow.className = 'level-stars';
+        for (let i = 0; i < 3; i++) {
+          starRow.appendChild(makeIcon('i-star', i < stars ? '' : 'star-off'));
+        }
+        card.appendChild(starRow);
+        card.setAttribute(
+          'aria-label',
+          `Level ${def.id}: ${def.name}${def.bossName ? ', boss level' : ''}, ${stars} of 3 stars earned`,
+        );
+        card.addEventListener('click', () => {
+          this.b.onUiSound();
+          this.b.onPickLevel(index);
+        });
+      } else {
+        card.disabled = true;
+        const lock = document.createElement('span');
+        lock.className = 'level-lock';
+        lock.append(makeIcon('i-lock'), 'Locked');
+        card.appendChild(lock);
+        card.setAttribute('aria-label', `Level ${def.id}: ${def.name}, locked`);
+      }
+
+      this.levelGrid.appendChild(card);
+    });
+  }
+
+  renderResult(view: ResultView): void {
+    const { result, levelIndex, isFinal } = view;
+    const def = getLevel(levelIndex);
+    this.resultCard.classList.toggle('is-lost', !result.won);
+    this.resultStars.replaceChildren();
+
+    if (result.won) {
+      this.resultKicker.textContent = isFinal ? 'Campaign Complete' : `Level ${def.id} Complete`;
+      this.resultTitle.textContent = isFinal ? 'Arena Champion!' : 'Arena Cleared!';
+      for (let i = 0; i < 3; i++) {
+        const star = document.createElement('span');
+        star.className = i < result.stars ? 'star is-earned' : 'star';
+        star.appendChild(makeIcon('i-star'));
+        this.resultStars.appendChild(star);
+      }
+      this.resultStars.setAttribute('aria-label', `${result.stars} of 3 stars earned`);
+
+      const messages = [
+        'Victory! Grab two more stars next time.',
+        'Awesome! Clean tank driving.',
+        "Perfect run! You're a Neon Ace!",
+      ];
+      let message = messages[Math.max(0, Math.min(2, result.stars - 1))];
+      if (view.newBestStars) message += ' New star record!';
+      this.resultMessage.textContent = message;
+
+      const underPar = result.elapsed <= def.parTime;
+      this.resultStats.replaceChildren(
+        statCell(
+          'Score',
+          formatNumber(result.score),
+          view.newBestScore ? 'New best!' : undefined,
+        ),
+        statCell(
+          'Time',
+          `${result.elapsed.toFixed(1)}s`,
+          underPar ? 'Under par!' : `Par ${def.parTime}s`,
+          underPar,
+          underPar,
+        ),
+        statCell(
+          'Hearts lost',
+          String(result.heartsLost),
+          result.heartsLost === 0 ? 'Flawless!' : undefined,
+          result.heartsLost === 0,
+          result.heartsLost === 0,
+        ),
+        statCell('Max combo', `${result.maxCombo}`, result.maxCombo > 1 ? 'in a row' : undefined),
+      );
+
+      const bonuses: string[] = [];
+      if (result.noDamageBonus > 0) {
+        bonuses.push(`No-damage bonus <b>+${result.noDamageBonus}</b>`);
+      }
+      if (result.timeBonus > 0) {
+        bonuses.push(`Time bonus <b>+${result.timeBonus}</b>`);
+      }
+      this.resultBonus.innerHTML = bonuses.length
+        ? bonuses.join(' · ')
+        : 'Clear faster and without damage for bonus points!';
+
+      if (isFinal) {
+        this.btnResultPrimary.textContent = 'Level Select';
+        this.btnResultSecondary.textContent = 'Replay Finale';
+        this.btnResultTertiary.textContent = 'Quit to Menu';
+        this.resultActions = {
+          primary: () => this.b.onLevels(),
+          secondary: () => this.b.onRestart(),
+          tertiary: () => this.b.onQuit(),
+        };
+      } else {
+        const next = getLevel(levelIndex + 1);
+        this.btnResultPrimary.textContent = `Next: Level ${next.id}`;
+        this.btnResultSecondary.textContent = 'Replay Level';
+        this.btnResultTertiary.textContent = 'Level Select';
+        this.resultActions = {
+          primary: () => this.b.onNext(),
+          secondary: () => this.b.onRestart(),
+          tertiary: () => this.b.onLevels(),
+        };
+      }
+    } else {
+      this.resultKicker.textContent = 'Out of Hearts';
+      this.resultTitle.textContent = 'Tank Needs a Tune-Up';
+      for (let i = 0; i < 3; i++) {
+        const star = document.createElement('span');
+        star.className = 'star';
+        star.appendChild(makeIcon('i-star'));
+        this.resultStars.appendChild(star);
+      }
+      this.resultStars.setAttribute('aria-label', 'No stars earned');
+      this.resultMessage.textContent = 'Every ace tries again. You’ve got this!';
+      this.resultStats.replaceChildren(
+        statCell('Score', formatNumber(result.score)),
+        statCell('Enemies popped', `${result.kills}/${result.totalEnemies}`),
+        statCell('Time', `${result.elapsed.toFixed(1)}s`),
+        statCell('Max combo', `${result.maxCombo}`),
+      );
+      const left = Math.max(0, result.totalEnemies - result.kills);
+      this.resultBonus.textContent =
+        left > 0
+          ? `Almost there! ${left} enemy tank${left === 1 ? '' : 's'} left. Tip: hold FIRE and use blocks for cover.`
+          : 'Tip: hold FIRE and use blocks for cover.';
+      this.btnResultPrimary.textContent = 'Try Again';
+      this.btnResultSecondary.textContent = 'Level Select';
+      this.btnResultTertiary.textContent = 'Quit to Menu';
+      this.resultActions = {
+        primary: () => this.b.onRetry(),
+        secondary: () => this.b.onLevels(),
+        tertiary: () => this.b.onQuit(),
+      };
+    }
+  }
+
+  // ------------------------------------------------------------------ HUD
+
+  resetHud(): void {
+    this.heartSig = '';
+    this.buffKindsSig = '';
+    this.buffRefs = [];
+    this.scoreSig = '';
+    this.comboSig = '';
+    this.bossSig = '';
+    this.bossPctSig = '';
+    this.bossBar.hidden = true;
+    this.comboEl.hidden = true;
+  }
+
+  setLevelHeader(levelIndex: number): void {
+    const def = getLevel(levelIndex);
+    const world = WORLDS[def.world] ?? WORLDS[0];
+    this.worldDot.style.background = world.accent;
+    this.worldDot.style.boxShadow = `0 0 14px ${world.accent}`;
+    this.worldName.textContent = world.name;
+    this.levelLabel.textContent = `Level ${def.id} · ${def.name}`;
+    this.pauseSub.textContent = `Level ${def.id} · ${def.name}`;
+  }
+
+  updateHud(model: HudModel, muted: boolean): void {
+    // Hearts.
+    const slots = Math.max(START_HEARTS, model.hp);
+    const heartSig = `${model.hp}/${slots}`;
+    if (heartSig !== this.heartSig) {
+      this.heartSig = heartSig;
+      this.heartsEl.replaceChildren();
+      for (let i = 0; i < slots; i++) {
+        const heart = document.createElement('span');
+        heart.className = i < model.hp ? 'heart' : 'heart is-empty';
+        heart.appendChild(makeIcon('i-heart'));
+        this.heartsEl.appendChild(heart);
+      }
+      this.heartsEl.classList.toggle('is-danger', model.hp === 1);
+      this.heartsEl.setAttribute(
+        'aria-label',
+        model.hp === 1 ? '1 heart remaining' : `${model.hp} of ${slots} hearts`,
+      );
+    }
+
+    // Buffs.
+    const active: Array<{ kind: 'triple' | 'rapid' | 'shield'; time: number }> = [];
+    if (model.triple > 0) active.push({ kind: 'triple', time: model.triple });
+    if (model.rapid > 0) active.push({ kind: 'rapid', time: model.rapid });
+    if (model.shield > 0) active.push({ kind: 'shield', time: model.shield });
+    const kindsSig = active.map((a) => a.kind).join(',');
+    if (kindsSig !== this.buffKindsSig) {
+      this.buffKindsSig = kindsSig;
+      this.buffsEl.replaceChildren();
+      this.buffRefs = [];
+      for (const entry of active) {
+        const info = POWER_INFO[entry.kind];
+        const chip = document.createElement('span');
+        chip.className = 'buff-chip';
+        chip.style.setProperty('--bc', info.color);
+        const name = document.createElement('span');
+        name.textContent = info.short.toUpperCase();
+        const bar = document.createElement('span');
+        bar.className = 'buff-bar';
+        const fill = document.createElement('i');
+        bar.appendChild(fill);
+        const time = document.createElement('b');
+        chip.append(name, bar, time);
+        this.buffsEl.appendChild(chip);
+        this.buffRefs.push({ fill, time, duration: info.duration });
+      }
+    }
+    active.forEach((entry, index) => {
+      const ref = this.buffRefs[index];
+      if (!ref) return;
+      const pct = Math.max(0, Math.min(100, (entry.time / ref.duration) * 100));
+      ref.fill.style.width = `${pct.toFixed(1)}%`;
+      const label = `${Math.ceil(entry.time)}s`;
+      if (ref.time.textContent !== label) ref.time.textContent = label;
+    });
+
+    // Score + combo.
+    const scoreText = formatNumber(model.score);
+    if (scoreText !== this.scoreSig) {
+      this.scoreSig = scoreText;
+      this.scoreEl.textContent = scoreText;
+    }
+    const comboSig = model.combo >= 2 ? `${model.combo}|${model.mult}` : '';
+    if (comboSig !== this.comboSig) {
+      this.comboSig = comboSig;
+      if (comboSig) {
+        this.comboEl.hidden = false;
+        this.comboEl.textContent = `COMBO ${formatMult(model.mult)}`;
+      } else {
+        this.comboEl.hidden = true;
+      }
+    }
+
+    // Boss bar.
+    const bossSig = model.boss ? `${model.boss.name}|${model.boss.enraged ? '1' : '0'}` : '';
+    if (bossSig !== this.bossSig) {
+      this.bossSig = bossSig;
+      this.bossPctSig = '';
+      if (model.boss) {
+        this.bossBar.hidden = false;
+        this.bossName.textContent = model.boss.name;
+        this.bossBar.classList.toggle('is-enraged', model.boss.enraged);
+      } else {
+        this.bossBar.hidden = true;
+      }
+    }
+    if (model.boss) {
+      const pct = Math.max(0, Math.min(100, (model.boss.hp / model.boss.maxHp) * 100));
+      const pctSig = `${pct.toFixed(1)}|${model.boss.enraged ? '1' : '0'}`;
+      if (pctSig !== this.bossPctSig) {
+        this.bossPctSig = pctSig;
+        this.bossFill.style.width = `${pct.toFixed(1)}%`;
+        this.bossTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
+      }
+    }
+
+    // Mute state.
+    const muteSig = muted ? 'muted' : 'on';
+    if (muteSig !== this.muteSig) {
+      this.muteSig = muteSig;
+      this.muteBtn.classList.toggle('is-muted', muted);
+      const label = muted ? 'Unmute sound' : 'Mute sound';
+      this.muteBtn.setAttribute('aria-label', label);
+      this.muteBtn.title = label;
+      this.muteUse.setAttribute('href', muted ? '#i-sound-off' : '#i-sound-on');
+    }
+  }
+
+  showHint(text: string): void {
+    this.hintEl.textContent = text;
+    this.hintEl.hidden = false;
+  }
+
+  hideHint(): void {
+    this.hintEl.hidden = true;
+  }
+}

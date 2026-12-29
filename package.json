@@ -1,0 +1,30 @@
+{
+  "name": "tank-battle-neon-arena",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Tank Battle: Neon Arena — a friendly neon tank arcade adventure for kids and families. Production-ready PWA with desktop and mobile controls.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "^6.0.0",
+    "@fontsource/orbitron": "^6.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

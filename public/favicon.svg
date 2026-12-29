@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#1b3478"/>
+      <stop offset="1" stop-color="#050817"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="12" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)" stroke="rgba(126,232,255,.4)" stroke-width="8"/>
+  <g opacity=".35" stroke="#7ee8ff" stroke-width="3">
+    <path d="M60 60h90M60 60v90M452 60h-90M452 60v90M60 452h90M60 452v-90M452 452h-90M452 452v-90"/>
+  </g>
+  <path d="M104 110L110.16 125.84L126 132L110.16 138.16L104 154L97.84 138.16L82 132L97.84 125.84Z" fill="#ffd23f"/>
+  <path d="M412 148L416.48 159.52L428 164L416.48 168.48L412 180L407.52 168.48L396 164L407.52 159.52Z" fill="#ff4fa3"/>
+  <path d="M388 367L391.64 376.36L401 380L391.64 383.64L388 393L384.36 383.64L375 380L384.36 376.36Z" fill="#6cff8f"/>
+  <g transform="translate(256 256) scale(0.82) translate(-256 -256)" filter="url(#glow)">
+    
+  <g transform="translate(256 262)">
+    <ellipse cx="0" cy="96" rx="120" ry="22" fill="rgba(2,6,23,.45)"/>
+    <rect x="-118" y="-52" width="42" height="118" rx="18" fill="#0c1436" stroke="#35e0ff" stroke-width="6"/>
+    <rect x="76" y="-52" width="42" height="118" rx="18" fill="#0c1436" stroke="#35e0ff" stroke-width="6"/>
+    <rect x="-80" y="-64" width="160" height="126" rx="34" fill="#35e0ff"/>
+    <rect x="-62" y="-46" width="124" height="38" rx="18" fill="rgba(255,255,255,.35)"/>
+    <rect x="-15" y="-138" width="30" height="104" rx="13" fill="#eaf9ff"/>
+    <circle cx="0" cy="0" r="44" fill="#0c1436"/>
+    <circle cx="0" cy="0" r="30" fill="#35e0ff"/>
+    <circle cx="0" cy="0" r="12" fill="#ffffff"/>
+    <circle cx="-54" cy="-34" r="9" fill="#ff4fa3"/>
+    <circle cx="54" cy="-34" r="9" fill="#ffd23f"/>
+  </g>
+  </g>
+</svg>
