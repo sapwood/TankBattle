@@ -7,7 +7,7 @@ import '@fontsource/orbitron/latin-900.css';
 import './styles.css';
 
 import { AudioEngine } from './game/audio';
-import { InputManager } from './game/input';
+import { InputManager, type RawInputState } from './game/input';
 import { LEVELS } from './game/levels';
 import {
   loadSave,
@@ -19,7 +19,7 @@ import {
   type Settings,
 } from './game/save';
 import { GameSim } from './game/simulation';
-import type { SimEvent } from './game/types';
+import type { SimEvent, SimInput } from './game/types';
 import { Renderer3D } from './three/renderer3d';
 import { GameUI, type HudModel, type ResultView } from './ui';
 
@@ -30,6 +30,14 @@ function showFatal(message: string): void {
   const msg = document.getElementById('fatal-message');
   if (msg) msg.textContent = message;
   if (fatal) fatal.hidden = false;
+}
+
+interface WaveBanner {
+  text: string;
+  sub: string;
+  color: string;
+  timer: number;
+  duration: number;
 }
 
 function init(): void {
@@ -74,6 +82,7 @@ function init(): void {
   let endDelay = 0;
   let hitstop = 0;
   let hintVisible = false;
+  let waveBanner: WaveBanner | null = null;
   let lastTime = performance.now();
 
   // ---------------------------------------------------------------- audio unlock
@@ -117,6 +126,7 @@ function init(): void {
       knob: document.getElementById('joystick-knob')!,
       fire: document.getElementById('fire-btn')!,
     },
+    canvasEl,
     {
       getEnabled: () => state === 'playing' && !ending,
       onPauseRequest: () => {
@@ -150,6 +160,8 @@ function init(): void {
     const boss = s.boss;
     return {
       levelIndex: s.levelIndex,
+      wave: s.wave,
+      totalWaves: s.totalWaves,
       score: s.score,
       hp: p.hp,
       combo: s.combo,
@@ -177,11 +189,13 @@ function init(): void {
     goFlash = 0;
     hitstop = 0;
     hintVisible = false;
+    waveBanner = null;
     setAppState('menu');
     input.reset();
     audio.setDucked(false);
     audio.startMusic();
     renderer.reset();
+    renderer.drawBanner('', 1, 0, '#8ff0ff');
     ui.resetHud();
     ui.hideHint();
     ui.renderMenu(save);
@@ -206,6 +220,7 @@ function init(): void {
     sim = new GameSim(currentLevel);
     renderer.reset();
     renderer.setPreferences(effectiveMotion(), save.settings.screenShake);
+    renderer.drawBanner('', 1, 0, '#8ff0ff');
     ui.resetHud();
     ui.setLevelHeader(currentLevel);
     ui.hideHint();
@@ -217,6 +232,7 @@ function init(): void {
     ending = false;
     endDelay = 0;
     hitstop = 0;
+    waveBanner = null;
     lastTime = performance.now();
 
     input.reset();
@@ -230,8 +246,8 @@ function init(): void {
       hintVisible = true;
       ui.showHint(
         isTouch
-          ? 'Use the pad to move · Hold FIRE to shoot!'
-          : 'Move with arrows or WASD · Hold SPACE to fire!',
+          ? 'Left pad to drive · Hold FIRE to auto-aim and shoot!'
+          : 'W/S drive · A/D steer · Aim with mouse · Click or SPACE to fire!',
       );
     }
   }
@@ -278,7 +294,7 @@ function init(): void {
         case 'bulletImpact':
           audio.play('hitSteel');
           break;
-        case 'brickDestroyed':
+        case 'obstacleDestroyed':
           audio.play('brick');
           break;
         case 'tankHit':
@@ -300,20 +316,13 @@ function init(): void {
           }
           break;
         case 'pickup':
-          audio.play(e.kind === 'bomb' || e.kind === 'life' ? 'powerup' : 'pickup');
-          break;
-        case 'bomb':
-          audio.play('bomb');
-          hitstop = Math.max(hitstop, 0.06);
+          audio.play(e.kind === 'life' ? 'powerup' : 'pickup');
           break;
         case 'mineDropped':
           audio.play('mineDrop');
           break;
         case 'mineExploded':
           audio.play('mineExplode');
-          break;
-        case 'bulletClash':
-          audio.play('clash');
           break;
         case 'combo':
           audio.play('combo');
@@ -322,6 +331,36 @@ function init(): void {
           audio.play('alarm');
           hitstop = Math.max(hitstop, 0.05);
           break;
+        case 'bossBarrage':
+          audio.play('enemyShoot');
+          hitstop = Math.max(hitstop, 0.03);
+          break;
+        case 'waveStart':
+          audio.play('wave');
+          if (countdown <= 0 && !ending) {
+            waveBanner = {
+              text: `WAVE ${e.wave}/${e.total}`,
+              sub: e.boss ? `${source.level.bossName ?? 'BOSS'} INCOMING` : e.wave === 1 ? 'CLEAR EVERY ENEMY' : 'REINFORCEMENTS INBOUND',
+              color: e.boss ? '#ff7ad9' : '#8ff0ff',
+              timer: 1.45,
+              duration: 1.45,
+            };
+          }
+          break;
+        case 'waveClear':
+          audio.play('waveClear');
+          if (countdown <= 0 && !ending) {
+            waveBanner = {
+              text: `WAVE ${e.wave} CLEAR`,
+              sub: `+${e.bonus} BONUS · GRAB THE SUPPLY DROP`,
+              color: '#8dffb0',
+              timer: 1.45,
+              duration: 1.45,
+            };
+          }
+          break;
+        case 'enemySpawn':
+        case 'enemySpawned':
         case 'itemSpawned':
         case 'levelWon':
         case 'levelLost':
@@ -390,6 +429,41 @@ function init(): void {
     renderer.drawBanner('GO!', 1 + (0.5 - goFlash) * 0.4, a, '#8dffb0');
   }
 
+  function drawWaveBanner(dt: number): void {
+    if (goFlash > 0) return;
+    if (!waveBanner) {
+      return;
+    }
+    waveBanner.timer = Math.max(0, waveBanner.timer - dt);
+    if (waveBanner.timer <= 0) {
+      waveBanner = null;
+      renderer.drawBanner('', 1, 0, '#8ff0ff');
+      return;
+    }
+    const age = waveBanner.duration - waveBanner.timer;
+    const scale = 1.14 - 0.14 * Math.min(1, age / 0.16);
+    const alpha = waveBanner.timer > 0.45 ? 1 : waveBanner.timer / 0.45;
+    renderer.drawBanner(waveBanner.text, scale, alpha, waveBanner.color, waveBanner.sub);
+  }
+
+  function buildSimInput(s: GameSim, raw: RawInputState): SimInput {
+    const base: SimInput = {
+      throttle: raw.throttle,
+      steer: raw.steer,
+      fire: raw.fire,
+      manualAim: false,
+    };
+    if (raw.manualAim) {
+      const ground = renderer.pickGroundPoint(s.level, raw.aimNdcX, raw.aimNdcY);
+      if (ground) {
+        base.manualAim = true;
+        base.aimX = ground.x;
+        base.aimZ = ground.z;
+      }
+    }
+    return base;
+  }
+
   // ---------------------------------------------------------------------- loop
 
   function frame(now: number): void {
@@ -422,18 +496,19 @@ function init(): void {
         hitstop -= dt;
         renderer.update(dt * 0.25);
         renderer.draw(sim);
-        drawGoFlash();
+        if (goFlash > 0) drawGoFlash();
+        else drawWaveBanner(dt);
         ui.updateHud(buildHudModel(sim), isMuted());
         return;
       }
 
-      const inputState = input.getState();
+      const raw = input.getState();
       if (state !== 'playing' || !sim) return; // Pause requested by gamepad during polling.
 
-      if (hintVisible && (inputState.dir >= 0 || inputState.fire)) dismissHint();
+      if (hintVisible && (raw.throttle !== 0 || raw.steer !== 0 || raw.fire)) dismissHint();
 
       const activeSim = sim;
-      activeSim.update(dt, inputState);
+      activeSim.update(dt, buildSimInput(activeSim, raw));
       const events = activeSim.consumeEvents();
       if (events.length > 0) handleEvents(events, activeSim);
 
@@ -442,11 +517,13 @@ function init(): void {
       if (activeSim.phase !== 'playing') {
         ending = true;
         endDelay = activeSim.phase === 'won' ? 1.35 : 1.45;
+        waveBanner = null;
         input.reset();
       }
 
       renderer.draw(activeSim);
-      drawGoFlash();
+      if (goFlash > 0) drawGoFlash();
+      else drawWaveBanner(dt);
       ui.updateHud(buildHudModel(activeSim), isMuted());
       return;
     }
@@ -493,13 +570,26 @@ function init(): void {
         state,
         screen: ui.currentScreen,
         level: currentLevel,
+        mission: sim?.level.name ?? null,
         phase: sim?.phase ?? null,
+        wave: sim?.wave ?? 0,
+        totalWaves: sim?.totalWaves ?? 0,
+        waveState: sim?.waveState ?? null,
+        waveEnemies: sim?.waveEnemiesRemaining() ?? 0,
+        wavesCleared: sim?.wavesCleared ?? 0,
         score: sim?.score ?? 0,
         hp: sim?.player.hp ?? 0,
         playerX: sim?.player.x ?? 0,
         playerY: sim?.player.y ?? 0,
-        playerDir: sim?.player.dir ?? -1,
-        bullets: sim?.bullets.length ?? 0,
+        playerZ: sim?.player.z ?? 0,
+        playerYaw: sim?.player.yaw ?? 0,
+        turretYaw: sim?.player.turretYaw ?? 0,
+        speed: sim?.player.speed ?? 0,
+        manualAim: sim?.player.manualAim ?? false,
+        aimX: sim?.player.aimPointX ?? 0,
+        aimY: sim?.player.aimPointY ?? 0,
+        aimZ: sim?.player.aimPointZ ?? 0,
+        shells: sim?.shells.length ?? 0,
         enemies: sim?.enemiesAlive() ?? 0,
         kills: sim?.kills ?? 0,
         elapsed: sim?.elapsed ?? 0,
@@ -525,6 +615,25 @@ function init(): void {
         if (state !== 'playing') return;
         countdown = 0;
         goFlash = 0;
+      },
+      clearWave: () => {
+        if (!sim || state !== 'playing' || ending) return;
+        countdown = 0;
+        goFlash = 0;
+        sim.debugClearWave();
+      },
+      skipIntermission: () => {
+        if (!sim || state !== 'playing' || ending) return;
+        countdown = 0;
+        goFlash = 0;
+        sim.debugSkipIntermission();
+      },
+      teleportPlayer: (x: number, z: number, yaw = 0) => {
+        if (!sim || state !== 'playing' || ending) return;
+        countdown = 0;
+        goFlash = 0;
+        sim.debugTeleportPlayer(x, z, yaw);
+        renderer.reset();
       },
       webgl: () => renderer.getDiagnostics(),
     };

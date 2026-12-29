@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/game/levels';
+import { LEVELS, TOTAL_STARS } from '../src/game/levels';
 import {
   DEFAULT_SETTINGS,
   LEGACY_KEY,
@@ -30,10 +30,14 @@ class MemoryStorage implements StorageLike {
   }
 }
 
-describe('save data', () => {
-  it('returns defaults when storage is empty or unavailable', () => {
+describe('save data (3D campaign)', () => {
+  it('uses a dedicated v3 key and defaults', () => {
+    expect(SAVE_KEY).toBe('neonTankArena3d.save.v3');
+    expect(LEVELS.length).toBe(9);
+    expect(TOTAL_STARS).toBe(27);
+
     const fresh = loadSave(new MemoryStorage());
-    expect(fresh.version).toBe(2);
+    expect(fresh.version).toBe(3);
     expect(fresh.unlockedLevel).toBe(0);
     expect(fresh.stars).toEqual({});
     expect(fresh.settings).toEqual(DEFAULT_SETTINGS);
@@ -70,18 +74,20 @@ describe('save data', () => {
     expect(loaded.settings.sfxVolume).toBe(0);
   });
 
-  it('migrates the original prototype save format', () => {
+  it('migrates the original prototype save format into the 3D campaign', () => {
     const store = new MemoryStorage();
     store.setItem(LEGACY_KEY, JSON.stringify({ level: 4, best: { '1': 3, '2': 2, '3': 1 } }));
     const loaded = loadSave(store);
+    expect(loaded.version).toBe(3);
     expect(loaded.stars).toEqual({ '1': 3, '2': 2, '3': 1 });
     expect(loaded.unlockedLevel).toBe(3);
     expect(loaded.tutorialSeen).toBe(true);
     expect(store.getItem(SAVE_KEY)).not.toBeNull();
 
-    const migrated = migrateLegacySave({ level: 50, best: { '12': 9 } });
+    const migrated = migrateLegacySave({ level: 50, best: { '9': 9, '42': 2 } });
     expect(migrated.unlockedLevel).toBe(LEVELS.length - 1);
-    expect(migrated.stars['12']).toBe(3);
+    expect(migrated.stars['9']).toBe(3);
+    expect(migrated.stars['42']).toBeUndefined();
   });
 
   it('records wins, bests, unlocks, and ignores losses', () => {
@@ -119,7 +125,8 @@ describe('save data', () => {
     let save = lost.save;
     for (let i = 1; i < LEVELS.length; i++) save = recordResult(save, i, 1, 100, true).save;
     expect(save.unlockedLevel).toBe(LEVELS.length - 1);
-    expect(totalStars(save)).toBe(14);
+    expect(totalStars(save)).toBe(11);
+    expect(totalStars(save)).toBeLessThanOrEqual(TOTAL_STARS);
   });
 
   it('persists and reloads the full save', () => {

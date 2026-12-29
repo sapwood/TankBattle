@@ -26,7 +26,9 @@ export type SfxName =
   | 'lose'
   | 'star'
   | 'pause'
-  | 'resume';
+  | 'resume'
+  | 'wave'
+  | 'waveClear';
 
 type AudioContextCtor = typeof AudioContext;
 
@@ -412,6 +414,15 @@ export class AudioEngine {
         break;
       case 'resume':
         this.tone({ freq: 660, dur: 0.1, type: 'triangle', vol: 0.1 });
+        break;
+      case 'wave':
+        this.tone({ freq: 392, to: 523, dur: 0.16, type: 'triangle', vol: 0.13 });
+        this.tone({ freq: 523, dur: 0.15, type: 'triangle', vol: 0.1, delay: 0.11 });
+        break;
+      case 'waveClear':
+        [523, 659, 784, 1047].forEach((f, i) =>
+          this.tone({ freq: f, dur: 0.14, type: 'triangle', vol: 0.13, delay: i * 0.075 }),
+        );
         break;
     }
   }

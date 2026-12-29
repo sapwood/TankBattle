@@ -1,150 +1,107 @@
-# 3D Remake Plan (`feat/3d-remake`)
+# 3D Campaign Plan & Decisions (`feat/3d-remake`, `v4.0.0-beta.1`)
 
-This is the plan for the full 3D remake of Tank Battle on the isolated `feat/3d-remake` branch. `main` remains the tested 2D neon release. The branch's README and release notes record what was actually built and how it was verified.
+This document records the plan, the decisions that changed after playtest feedback, what was actually built, and what remains open. The earlier `v3.0.0-beta.1` top-down remake plan is superseded; its history is in git (`v3.0.0-beta.1` tag) and the changelog.
 
 ## 1. Goal and agreed direction
 
-- **Goal:** remake the game as a complete, playable 3D tank arena with the same design DNA — 12 levels, 4 worlds, 4 bosses, 5 power-ups, combo scoring, 3-star mastery, the same save and progression — so the 2D and 3D versions can be compared fairly.
-- **Art style:** stylized sci-fi arena (toy-like chunky tanks, glowing energy blocks, sleek navy/cyan/pink arena, soft rim lights and bloom-like glows) — modern and dimensional but still kid-friendly and readable.
-- **Platforms:** desktop + mobile first-class, matching the 2D release (keyboard/mouse, gamepad, touch).
-- **Scope:** branch-local production build, tests, screenshots, docs, and a prerelease tag. No live deployment unless requested later.
+The v3 beta kept the 2D grid rules and viewed them from a fixed steep camera. Playtest feedback:
 
-## 2. Stack and architecture
+> "for 3d games, it's not real 3d game, it's just fake 3d, it is the same as 2d. 3d game should be totally different because of the perspective and structure."
 
-| Area | Choice | Why |
+Agreed direction:
+
+- **Third-person chase 3D:** camera behind/above the tank like a real 3D action game.
+- **New full-3D battlefields:** elevation, ramps, cover, bridges, and depth-based combat — not the 12 2D grid maps.
+- **Dedicated 3D campaign:** its own maps, waves, objectives, bosses, and level design.
+- **Physical tank driving:** the feedback also noted the 2D tank moved too fast and ignored physics; in 3D the tank accelerates, brakes, coasts, reverses only after stopping, pivots slowly when stationary, and climbs only via ramps.
+- **Same family-friendly standards:** readable telegraphs, no gore/ads/accounts, offline PWA, desktop + mobile first-class.
+
+For the 2D game, the same round of feedback was handled separately on `main` (`v2.1.0`): physical driving, multi-wave levels, tougher AI, and Endless Survival with a local best score.
+
+## 2. Core structural decisions
+
+| Decision | Choice | Why |
 | --- | --- | --- |
-| 3D runtime | **Three.js + TypeScript + Vite** | Plain imperative WebGL control, direct scene/camera/render-loop ownership, mature ecosystem, easy Playwright screenshot tests. Matches the studio's `three-webgl-game` default for non-React 3D. |
-| Rules | **Reuse the 2D `GameSim`** (`src/game/simulation.ts`, `levels.ts`, `constants.ts`, `types.ts`) | Simulation is already render-agnostic and tested; the 3D release is a new presentation of the same proven game design. |
-| Presentation | New `ThreeRenderer` scene adapter | Scene graph, materials, lights, camera, particles, and shadows are view concerns; simulation stays outside Three.js objects. |
-| UI/HUD | Existing DOM surfaces, restyled for 3D | Low-chrome HUD keeps the scene readable; menus/overlays stay accessible and crisp. |
-| Audio/save/input | Reuse `audio.ts`, `save.ts`, `input.ts` | Same procedural Web Audio, versioned save/migration, and unified keyboard/gamepad/touch mapping. |
-| Assets | Procedural low-poly geometry factories first; GLB/GLTF boundary if external models are added | Zero external asset downloads, instant load, license-clean; factories keep a future GLB pipeline easy to drop in. |
+| World units | Metres, arena 56×56 centred at origin, +Y up, yaw 0 faces −Z | Intuitive tuning for tank dimensions (~1.7 m wide), camera distances, shell speeds; Three.js camera/forward conventions align with `(-sin yaw, 0, -cos yaw)`. |
+| Terrain model | Analytic `RaisedSurface` list with `height`, optional `base`, and inward n/s/e/w `ramps`; `terrainHeightAt` = max over surfaces | No mesh raycasts in gameplay: deterministic, fast, unit-testable in Node, and the renderer builds its heightfield meshes from the exact same functions so visuals and physics cannot drift. |
+| Ramps | Ramp length spans inward from the deck edge (height = `base` at the edge → `height` at `rampLength` inside) | Makes deck footprints tight and guarantees ramp feet meet the surrounding lower terrain; also supports stacking a `base: 1.2` tier on an outer 1.2 m deck (Skyline Steps). |
+| Slope gate | Block movement when rise > `0.06 + 1.05 × stepDist`; plus a hull-nose probe | Ramps (~0.36–0.45 gradient) pass comfortably; vertical cliffs of 1.2–1.8 m block. The nose probe stops the hull from visually clipping into cliffs (found in QA). |
+| Hazards | Rect `HazardZone`s; `hazardBlocks(level,x,z)` is true only when inside a hazard and terrain height there `< 0.45` | One rule lets bridge decks sit over lava/chasms and be passable while the exposed hazard blocks tanks; drops into the hazard are also disallowed because the target can't stand there. |
+| Obstacles | AABBs with `baseY/topY`; cover and pillars solid, crates destructible (2 HP) | Real 3D occlusion and shell blocking; crates add destructible cover and drops without a physics engine. |
+| Shells | Full 3D velocity from muzzle toward the resolved aim point, sub-stepped; terrain height, obstacle AABB, and tank sphere collisions | Enables elevation-based combat (shoot over low cover from decks), ridges blocking shots, and consistent rules for player and AI. |
+| Player aim | Independent turret; desktop cursor ray sampled against terrain (`pickGroundPoint`), auto-aim fallback with lead + 3D LOS | Matches third-person action-game expectations: you drive with W/S/A/D while the turret follows the cursor. Touch/gamepad stay playable via auto-aim. |
+| AI | Local steering probes at 1.4/2.8/4.2 m checking bounds, hazards, obstacles, slopes, tanks; range bands per class | Grid BFS no longer applies; local probes handle ramps, cover, and hazards cheaply and deterministically. |
+| Camera | Chase camera following hull yaw; camera yaw lags via spring; terrain floor clamp; FOV kick + shake settings-aware | Keeps tank and threats readable; avoids snapping when steering. |
+| Waves | 2–3 waves per mission via portal spawn queue, intermission, wave bonus, supply drop, boss on final wave | Extends session length and gives each mission a cadence (clear → breather/pickup → next wave → boss). |
+| Save | New `neonTankArena3d.save.v3`, version 3, 9 missions, 27 stars | 3D campaign progress is structurally different from 2D; keeps v2 2D saves untouched. |
+| Reset/menus | Existing DOM UI/state machine reused, copy updated to "Mission"; new wave chip/banners | Fast, accessible, low-chrome HUD remains; no duplicated menu system. |
 
-Actual module layout shipped on the branch (slightly consolidated from the original plan to keep related factory code together):
+## 3. Module plan (as shipped)
 
 ```
-src/
-  main.ts                  App state machine + rAF loop (Renderer3D wired in, shared)
-  ui.ts / styles.css       DOM HUD, menus, responsive/touch layouts + 3D overlay styles
-  game/                    Shared simulation, levels, constants, save, input, audio, types
-                           (the 2D renderer.ts is removed on this branch)
-  three/
-    coords.ts              Sim-pixel -> world mapping, direction rotations, lane raycast
-    environment.ts         Textures, materials, lights, arena, tank/item/mine/telegraph factories
-    fx.ts                  Pooled particle field, shockwave rings, flash lights
-    renderer3d.ts          WebGL bootstrap, composer/quality, camera, sync, events->FX, DOM overlays, diagnostics, context loss
+src/game/types.ts        Tank (+y/turretYaw/aim/triple/rapid/shield/enraged/...), Shell, Item, Mine, SpawnOrder,
+                         RaisedSurface, HazardZone, ObstacleDef, MissionDef, SimInput {throttle,steer,fire,manualAim?,aimX?,aimZ?}, SimEvent
+src/game/constants.ts    Driving/turret/shell tuning, enemy stats (scout/heavy/bomber/boss), power-ups, wave timing
+src/game/levels.ts       3 worlds, 9 missions, surfaceHeightAt, terrainHeightAt, hazardAt, hazardBlocks
+src/game/simulation.ts   GameSim: driving, aim resolution, shells, AI, waves, bosses, mines, items, scoring, debug helpers
+src/game/input.ts        RawInputState {throttle,steer,fire,manualAim,aimNdcX,aimNdcY}; keyboard, mouse, gamepad, joystick/FIRE
+src/game/save.ts         v3 save + migration
+src/game/audio.ts        Existing procedural audio + wave/waveClear cues
+src/three/fx3d.ts        Additive point-sprite particle pool (900) + pooled ring meshes
+src/three/renderer3d.ts  Chase camera, per-mission environment, tank/shell/item/mine/portal/telegraph/reticle sync,
+                         event→FX, pickGroundPoint, banner, context loss, diagnostics
+src/main.ts              State flow, input→SimInput with pickGroundPoint, events→audio/banners, hitstop, debug hooks
 ```
 
-Key rules carried over from the 2D architecture:
+Rules preserved from the 2D architecture: simulation never touches Three.js; one `requestAnimationFrame` loop; typed `SimEvent`s; DOM owns HUD/menus; strict TypeScript.
 
-1. Simulation state never lives in Three.js meshes; the renderer reads `GameSim` each frame and maps ids to meshes.
-2. Only one `requestAnimationFrame` loop drives simulation, effects, and rendering.
-3. Explicit camera state boundary; no ad hoc camera mutation from menus. Pause/menu states suspend gameplay and camera shake.
-4. DOM HUD stays low-chrome (compact objective/status strip, transient hints) so the scene remains the star.
+## 4. Mission design intent
 
-## 3. Visual and game-feel plan
+- **Ridge Runner (1):** teaches ramps and the high ground; a central ridge blocks ground shots and gives an elevated firing position.
+- **Skybridge (2):** teaches hazard + bridge; the chasm splits the arena and the raised bridge is the only crossing.
+- **Sentinel Prime (3):** first boss; side decks and a boss dais create layered heights.
+- **Crucible (4):** two bridges at slightly different heights cross a lava pit, so pilots choose a lane; corner pillars provide cover from the boss arena centre.
+- **Crossbeam (5):** wide chasm with two parallel bridges and crates on the decks (destructible cover on the bridge itself).
+- **Magma Warden (6):** central dais above corner lava pools; boss fights around elevation and cover.
+- **Skyline Steps (7):** stacked tiers (1.2 m outer, 2.4 m inner top) with ramps on all sides; pure elevation combat with scouts/heavies.
+- **Causeway (8):** twin bridges plus a raised crosslink at bridge height with crates at the centre.
+- **Nova Overlord (9):** finale; central dais plus four 1.6 m corner bastions with single-side ramps, waves that include brutes/bombers, and the hardest boss.
 
-- **Arena:** a futuristic grid-deck floor with subtle panel lines and emissive edge rails; perimeter railings/holo-barriers; fog for depth; bricks become glowing breakable crates, steel becomes dark armored blocks.
-- **Tanks:** chunky low-poly hulls with tracks, turret, barrel, headlights/emissive accents; class silhouettes: Scout small/agile, Brute wide with armored plates, Bomber with rear mine pod, Boss oversized with crown/energy ring. Cyan hero, amber/yellow enemies, purple/pink bosses — same readability rules as 2D.
-- **Lighting:** hemisphere/ambient fill + directional key light with soft shadows + colored point/rim lights and emissive materials; ACES tone mapping and sRGB output. Optional bloom only if measured and quality-gated so it never hurts readability or low-end frame time.
-- **Depth readability:** consistent grid alignment, contact shadows, elevation cues, 3D aim laser lines along the floor toward the target lane, and bullet tracers/glows.
-- **Camera:** fixed high-angle perspective view over the entire 16×9 arena so gameplay parity is preserved; subtle trauma shake on hits/explosions, clamped and disabled by reduced-motion/shake settings.
-- **Effects:** muzzle flash sprites/point light pulse, recoil tween, hit flash (emissive boost), explosions with pooled particles, floating score labels, item bobbing/rotation, mine pulsing ring, shield bubble, boss enrage color/light shift, win confetti.
-- **HUD:** keep the 2D HUD model (world/level, hearts, buff chips, score/combo, mute/pause, boss bar) restyled into a minimal translucent strip that does not box in the scene.
+Enemy stats scale per world (HP, fire interval, shell speed, boss HP `22 + world×5`); wave rosters are deterministic arrays in `levels.ts` and validated by unit tests.
 
-## 4. Reliability and performance plan
+## 5. What was built, in order
 
-- **WebGL fallback:** if WebGL cannot initialize, show a friendly full-screen fallback with guidance and mention the 2D version; never leave a blank canvas.
-- **Context loss/restore:** listen for `webglcontextlost` (preventDefault and pause) and `webglcontextrestored` (rebuild resources/resume or show a clear reload prompt).
-- **Resize:** ResizeObserver handles viewport and orientation changes; update renderer size, camera aspect, and DPR cap.
-- **Performance budget:** cap DPR (≤2 desktop, lower on mobile if needed), share geometries/materials, pool bullets/particles, avoid per-frame allocations, fixed-timestep simulation with clamped delta, pause when hidden/blurred; target 60 fps desktop and smooth mobile. Expose renderer diagnostics via the existing `?debug=1` hook (draw calls, triangles, FPS sample if useful).
-- **Quality tiers:** a small quality profile (e.g., shadow map size, pixel ratio, particle cap) chosen from device hints with a manual toggle if time allows; reduced-motion reuses the same flags.
-- **Tests:** reuse all unit tests; add unit tests for any new 3D-specific logic (camera math, quality profile, geometry factory invariants if pure); Playwright desktop + mobile E2E covering boot/no console errors, real input (keyboard + touch), win/loss flows, settings persistence, resize/orientation, WebGL canvas presence and screenshot capture. CI config already triggers on `feat/**`.
+1. **Data & simulation rewrite:** types, constants, 9 missions, analytic terrain, driving physics, 3D aiming/shells, AI probes, waves, bosses, mines, supply drops, scoring, debug helpers.
+2. **Input rewrite:** throttle/steer + mouse NDC + click/Space firing + joystick/FIRE; gamepad mapping preserved.
+3. **Save v3 + UI updates:** new key, wave HUD/chip/banners, mission copy.
+4. **Renderer replacement:** deleted v3 `coords/environment/fx`; added `fx3d.ts` and rewrote `renderer3d.ts` as a self-contained chase renderer (environment builder from mission data, entity sync, events→FX, `pickGroundPoint`, DOM overlays, context loss, diagnostics).
+5. **Main wiring:** raw input → `pickGroundPoint` → `SimInput`; new event audio mapping; wave banners; hitstop; extended debug hooks (`clearWave`, `skipIntermission`, `teleportPlayer`, `webgl`).
+6. **HTML/CSS:** HUD wave chip, 3D menu/how-to/key hints/power list, 3D banner subtitle + floating text animation, crosshair cursor on desktop.
+7. **Tests & QA:** 32 unit tests, rewritten Playwright suite, rebuild of screenshots and docs; fixes from visual QA.
+8. **Release:** version `4.0.0-beta.1`, docs, tag.
 
-## 5. Milestones
+## 6. QA findings fixed during implementation
 
-1. Create `feat/3d-remake` from the documented plan; add Three.js dependency and 3D scene bootstrap with fallback + context-loss handling.
-2. Build the arena renderer (floor, walls, bricks, steel, lighting, shadows) reading `GameSim` walls.
-3. Build tank meshes + movement/rotation/flash, bullets, mines, items, telegraphs from simulation state/events.
-4. Add camera rig, shake, effects/particles, countdown/result/win/loss presentation.
-5. Adapt HUD/menus/touch layouts for 3D; verify mobile portrait/landscape.
-6. QA: typecheck, unit tests, build, desktop/mobile E2E, screenshot review, performance sanity check.
-7. Documentation and release: branch README notice, changelog + `docs/releases/v3.0.0-beta.1.md`, checklist updates, commit in logical steps, tag `v3.0.0-beta.1`.
+1. **Spawn/obstacle overlaps** in Mission 8 (pillars) and Mission 4 (cover vs spawn; crate directly in front of the player blocking the bridge lane) — caught by unit tests and screenshot review; spawn coordinates and crate positions moved.
+2. **Ramp geometry convention** clarified (ramps inward from deck edge); tests updated to check ramp feet/top heights and bridge crossing timing.
+3. **Steep-cliff clipping** — hull centre could stop at the cliff plane while half the tank visually entered the ridge; added a forward hull probe to `canTankStand`.
+4. **Auto-aim test geography** — initial test placed the player behind the ridge, so 3D LOS correctly refused a lock; the test now positions the player with genuine line-of-sight (and the test itself demonstrates terrain blocking).
+5. **Banner overlapped early frames** — wave banners shortened to 1.45 s; screenshot capture waits for them to clear.
+6. **Shadow warning** — `THREE.PCFSoftShadowMap` is removed in Three 0.188; switched to `PCFShadowMap`.
+7. **2D wording left in UI** — menu/level select/result/pause copy replaced with Mission terminology and 3D tips.
+8. **Camera felt distant** — chase distance/height reduced (8.6/3.75 → 7.7/3.3 m; snap 8.1/3.65) after comparing screenshots.
 
-## 6. Out of scope for this beta
+## 7. Deliberately not done (and future ideas)
 
-- Online multiplayer, accounts, cloud saves, leaderboards.
-- Day/night cycles, destroyable terrain physics (Rapier), or open-world levels.
-- External GLB character art, voice acting, localization, live deployment.
-- Rewriting the core rules: the 3D branch intentionally proves the 2D/3D shared simulation boundary.
+- No physics engine (Rapier): analytic terrain + AABB/sphere collision is deterministic, fast, and fully unit-tested; rigid-body physics would add dependency weight and non-determinism.
+- No bloom composer: direct rendering keeps desktop/mobile identical and avoids the v3 overexposure problems; bloom/SSAO with a quality toggle is a future option.
+- No GLB models, skeletal animation, minimap/lock-on, co-op, or controller menu navigation yet.
+- No online services (accounts, cloud saves, leaderboards), localization, or non-visual accessibility mode.
+- 2D-track ideas not yet implemented: daily challenge seed, cosmetic tank skins, module/loadout upgrades, additional enemy archetypes, practice range.
 
-## 7. What was actually built and why (v3.0.0-beta.1 outcomes)
+## 8. Verification summary (`v4.0.0-beta.1`)
 
-### 7.1 Shared rules, new presentation
-
-The planned reuse worked cleanly: `GameSim`, `levels`, `constants`, `save`, `input`, `audio`, `ui`, and `main`'s state machine are unchanged apart from wiring `Renderer3D` and exposing `webgl()` diagnostics. All 27 shared unit tests pass unmodified; all 8 original applicable E2E flows pass unmodified on the 3D branch, plus 2 new 3D-specific tests (10/10 applicable pass, 10 platform skips).
-
-Only `src/game/renderer.ts` (2D Canvas renderer) was removed on this branch to avoid carrying a dead alternative presentation. It remains on `main`.
-
-### 7.2 Camera: measured framing, steep arcade angle
-
-The first camera constants were derived from a faulty projection calculation and produced a heavily zoomed view where tanks spawned off-screen. I rewrote the framing calculation with verified projection math and searched for the best fit of the 48×27 arena inside 16:9 NDC bounds. The result is a fixed perspective camera at `(0, 47.5, 15.5)`, looking at `(0, 0, -1)`, FOV `36.5°`, which fills the width (±0.93 NDC) with a mild perspective trapezoid, leaving ~16% backdrop at the top (stars/portal) and a small platform edge at the bottom.
-
-Why a steep fixed angle instead of a dramatic low or chase camera: this is a 16×9 full-arena arcade game; all enemies, telegraph lanes, power-ups, and hazards must be readable at once. A chase or low camera would hide far-lane threats and break parity with the 2D game. The menu attract mode slowly sways the same camera for life. Impact shake is trauma-based and disabled by reduced-motion or the Screen Shake setting.
-
-### 7.3 Renderer, lighting, and bloom
-
-- `WebGLRenderer` with antialias, ACES Filmic tone mapping (exposure 1.02), sRGB output, PCF shadows, and `renderer.info.autoReset = false` so diagnostics can sum all passes per frame.
-- Hemisphere fill + warm directional key with shadow map + magenta rim directional + two world-tinted accent point lights, plus pooled flash point lights for bombs/kills/explosions.
-- World-tinted canvas floor textures (grid, panels, center ring, corner brackets, accent wash) generated once per world and cached.
-- **Desktop only:** `EffectComposer` + `RenderPass` + `UnrealBloomPass` (strength 0.32, radius 0.45, threshold 0.86) + `OutputPass`. Mobile/low-power uses direct rendering.
-- Desktop/mobile split is based on `pointer: coarse` or ≤ 2 logical cores. An initial screen-size heuristic misclassified normal desktops as low-power, so it was replaced.
-- First bloom pass blew out rim, floor, and tanks to white; I lowered bloom strength/threshold and reduced emissive intensities on the rim, hulls, trims, and bricks. Final screenshots show saturated tanks, readable floor, and a glow that accents rather than obscures.
-
-### 7.4 Models and effects (all procedural)
-
-- **Tanks:** shared geometries + per-tank hull/trim materials (needed for hit flash/enrage/shield pulse); tracks, hull, deck, turret, barrel, muzzle, headlights, bumpers; class extras: Brute side armor (plus 3 pips), Bomber rear pod (plus 2 pips), Boss crown spikes + energy ring (scale 1.45), player antenna. Y-rotation smoothly interpolates toward `DIR_ROT[dir]`; recoil pushes the body along +Z.
-- **Arena:** floor plane, platform box, four neon rim strips, four corner pylons with caps, bricks (body + pale top + glowing inlay, reading as toy energy crates), steel blocks (base + top + crossed braces).
-- **Bullets:** pooled bolt meshes (cylinder along velocity) + additive glow sprite, tinted per team/boss and scaled up for bosses.
-- **Mines:** base disc + pulsing torus ring + core + floor halo; blink rate accelerates as the fuse runs out.
-- **Power-ups:** floating core with distinct shape per power (3 orbiting octahedra, stretched octahedron, torus+gem, dodecahedron, heart-like lobes+cone), additive glow sprite, ring pedestal; bobs/rotates; blinks in the last 2 s.
-- **Telegraphs:** per-enemy group oriented along `aimDir` with a tiled glow-lane texture scrolled along the lane, end ring at the lane's first obstacle, and a pulsing muzzle charge. Lane length is computed by stepping sim pixels through the grid (`clearLaneLength`), matching the 2D renderer's logic.
-- **FX:** GPU point-sprite particle field (custom shader, additive, per-particle color/size fade, 700 cap, floor bounce, reduced-motion count cut), 10 pooled floor shockwave rings, 3 pooled flash point lights, DOM floating texts projected from world positions, confetti on win, CSS flash/hurt vignettes, DOM countdown/GO banner.
-
-### 7.5 Resilience and diagnostics
-
-- WebGL init failure throws and `main.ts` shows a specific fatal message.
-- `webglcontextlost` calls `preventDefault()`, shows a `.webgl-overlay` message, and stops rendering; `webglcontextrestored` hides the overlay and forces a clean scene rebuild on the next frame (existing DOM/flows remain).
-- Verified in Playwright using the real `WEBGL_lose_context` extension: lose → overlay visible → restore → overlay hidden → renderer still drawing → movement input still works.
-- `?debug=1` adds `webgl()` diagnostics; tests assert renderer type, no context loss, draw calls, triangles, DPR caps, and the mobile `lowPower` flag.
-
-### 7.6 Measured stats and performance
-
-Headless Chrome, level 1, production build:
-
-| | Desktop (1366×768, DPR 1) | Mobile (390×844, DPR 2 → capped 1.5) |
-| --- | --- | --- |
-| Canvas pixels | 1166×656 | 585×328 |
-| Draw calls | 172 (includes 4 bloom passes / scene composite) | 158 |
-| Triangles | 3,592 | 3,578 |
-| Geometries | 29 | 28 |
-| Textures | 19 | 6 |
-| Bloom | Yes | No |
-
-Triangles are low; draw calls (~160) come from the many wall sub-meshes and are the obvious next optimization (instancing/merged geometry per material) if real low-end phones need headroom. No physical-device profiling was possible in this environment; this is disclosed as a beta limitation.
-
-### 7.7 Verification summary
-
-- Typecheck, 27/27 unit tests, production build pass.
-- E2E: **10/10 applicable pass** (20 definitions across desktop/mobile projects, 10 intentional platform skips), including real WebGL context loss/restore and mobile lightweight-profile + touch input.
-- `npm audit --omit=dev`: 0 vulnerabilities.
-- 17 screenshots captured and reviewed across menu, gameplay, action, boss, four worlds, result, pause, settings, how-to, and mobile portrait/landscape; findings and fixes are in [TESTING.md](TESTING.md).
-- Release tag `v3.0.0-beta.1`; release notes in [releases/v3.0.0-beta.1.md](releases/v3.0.0-beta.1.md).
-
-### 7.8 Decisions that changed from the plan or remain open
-
-- **No GLB assets:** stayed fully procedural, which keeps loading instant and license-clean; the factories keep a future GLB loader boundary.
-- **Bloom is desktop-only**, not an optional setting; mobile skips the composer to protect frame time. A manual quality toggle is still a future improvement.
-- **No physics engine (Rapier):** the game uses the shared grid/XZ-plane arcade simulation, so physics-engine collision response would be overkill and hurt parity. Documented as an intentional deviation from the studio's general 3D physics guidance.
-- **No in-app 2D fallback:** WebGL failure shows guidance; the 2D game lives on `main`.
-- **Open risks:** real mobile GPU/battery profiling, Safari/iOS WebGL fidelity, audio listening pass, and lowering draw calls via instancing.
+- Typecheck pass; **32/32** unit tests; **10/10** applicable E2E passes (20 runs, 10 platform skips); production build pass; `npm audit --omit=dev` 0 vulnerabilities.
+- E2E includes real WebGL context loss/restore, offline PWA relaunch, touch joystick/FIRE with low-power profile, and physical driving/mouse-aiming checks.
+- 22 screenshots captured from the production build and reviewed; details in [TESTING.md](TESTING.md); release notes in [releases/v4.0.0-beta.1.md](releases/v4.0.0-beta.1.md).
+- Open risks: real-device GPU/battery profiling, Safari/Firefox/Android/iOS hardware, audio loudness pass, screen-reader playability, and the 2D/3D shared roadmap above.

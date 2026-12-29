@@ -1,6 +1,7 @@
 import { LEVELS } from './levels';
 
-export const SAVE_KEY = 'neonTankArena.save.v2';
+/** v3 stores the 3D campaign (9 missions across 3 worlds). */
+export const SAVE_KEY = 'neonTankArena3d.save.v3';
 export const LEGACY_KEY = 'tankSave';
 
 export interface Settings {
@@ -13,8 +14,8 @@ export interface Settings {
 }
 
 export interface SaveData {
-  version: 2;
-  /** Zero-based index of the furthest unlocked level. */
+  version: 3;
+  /** Zero-based index of the furthest unlocked mission. */
   unlockedLevel: number;
   stars: Record<string, number>;
   bestScores: Record<string, number>;
@@ -57,7 +58,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 export function defaultSave(): SaveData {
   return {
-    version: 2,
+    version: 3,
     unlockedLevel: 0,
     stars: {},
     bestScores: {},

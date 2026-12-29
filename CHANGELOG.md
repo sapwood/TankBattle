@@ -2,7 +2,51 @@
 
 All notable changes to Tank Battle: Neon Arena are documented here. Versions follow semantic versioning where practical; the original prototype is preserved as `v1.0.0-original`.
 
+## [4.0.0-beta.1] — 2026-12-29
+
+The true third-person 3D campaign on `feat/3d-remake`. Playtest feedback on `v3.0.0-beta.1` was that the fixed top-down view felt like a 2D game with 3D models; this release replaces the presentation *and* the underlying gameplay structure for 3D while keeping it a render-free, unit-tested simulation. The 2D track on `main` is now `v2.1.0` (physical driving, multi-wave levels, Endless Survival).
+
+### Added
+
+- **Third-person chase camera** (`renderer3d.ts`): yaw-following spring camera behind/above the tank, terrain floor clamp, speed widening, damped look-ahead, firing FOV kick, trauma shake, menu orbit camera; closer framing tuned from screenshot review.
+- **Physical tank handling:** throttle/brake/coast/reverse model (`PLAYER_ACCEL`, `PLAYER_BRAKE`, `PLAYER_COAST`, `PLAYER_MAX_SPEED`, `PLAYER_REVERSE_SPEED`), speed-scaled pivot and steering, reverse only after stopping, slope-gated climbing, hazard blocking, and a hull-nose probe that stops tanks against cliffs.
+- **Independent turret & 3D aiming:** mouse cursor ray-marched on the terrain heightfield via `Renderer3D.pickGroundPoint`; turret slews independently of the hull; click / `Space` fires at the reticle. Auto-aim with lead + real 3D line-of-sight when no cursor is active (touch/gamepad/idle desktop).
+- **Dedicated 3D campaign:** 3 worlds (Cyan Outpost, Magenta Foundry, Nova Citadel), 9 missions (`Ridge Runner`, `Skybridge`, `Sentinel Prime`, `Crucible`, `Crossbeam`, `Magma Warden`, `Skyline Steps`, `Causeway`, `Nova Overlord`), 3 bosses, 27 stars.
+- **Analytic 3D terrain:** `RaisedSurface` height function with supporting `base` tiers and internal n/s/e/w ramps, bridges over blocked hazards (`hazardBlocks`), low cover, tall pillars, destructible crates, and hull pitch/roll from terrain samples.
+- **3D shells, enemies, and waves:** full 3D shell velocities with terrain/obstacle/tank collisions and 3D LOS checks; enemy heading probes for hazards/obstacles/slopes; bomber mines with fuse + blast radius; boss shell fans, radial barrages, and enrage; 2–3 waves per mission with portal spawns, intermissions, wave-clear bonuses, and supply pickups; 3D telegraph beams + impact rings; aim reticle and guide line.
+- **New HUD/flow details:** wave chip (`WAVE x/y`), wave/boss/wave-clear banners, `WAVE CLEAR +bonus` score popups, mission-centric copy and result cards ("Mission Complete", "Next: Mission 2"), "3D Ace" perfect-run message.
+- **New modules:** `src/three/fx3d.ts` (particle/ring pools), `src/three/renderer3d.ts` rewritten as the chase renderer/environment builder; `src/game/{types,constants,levels,simulation,input,save}.ts` rewritten for 3D.
+- **Save v3:** dedicated `neonTankArena3d.save.v3` (version 3, 9 missions, 27 stars) with sanitization and legacy `tankSave` migration.
+- **Tests:** 32 Vitest unit tests (6 levels/terrain, 7 save, 19 3D simulation) and a rewritten Playwright suite (10 definitions × 2 projects = 20 runs, 10 pass + 10 platform skips) covering physical driving, mouse aim/fire, waves/boss, win/loss, offline PWA, WebGL context loss/restore, and touch joystick/FIRE with low-power diagnostics.
+- **Docs/screenshots:** rewritten README, 3D plan, testing report, checklist §16, v4 release notes, and 22 production screenshots including bridge, crucible, skyline, and boss-fire frames.
+
+### Changed
+
+- Camera moved from the v3 fixed top-down framing to a close chase camera; arena simulation moved from the shared 2D grid to a 3D metres-based arena (56×56, +Y up, analytic height).
+- Boss names/rosters and world names are now 3D-specific; 3D missions use their own waves and `totalEnemies`/`waveBonus` result fields.
+- Tiered platform ramps are modelled inward from the deck edge so ramp feet meet the lower surface; unit tests and level data were adjusted accordingly after this convention was clarified.
+- Hazard shader planes, heightfield-derived deck meshes, pitch/roll tank orientation, and pooled additive FX replace the v3 top-down arena, sprites, and bloom composer.
+- `package.json` version `4.0.0-beta.1`.
+
+### Removed
+
+- `src/three/{coords,environment,fx}.ts` from the v3 top-down renderer; replaced by `fx3d.ts` + the self-contained chase renderer.
+- Bloom post-processing/composer and 2D-grid levels on this branch (`v3.0.0-beta.1` tag preserves the old beta; `main` preserves the 2D game).
+
+### Fixed
+
+- Hull nose previously clipped into steep cliffs because only the tank centre was tested; now a forward probe stops the hull at the cliff face.
+- Mission 8 spawns and Mission 4 crates collided with pillars/blocked the bridge lane; spawn data and cover layout corrected and covered by level tests.
+- Shadow filter warning (`PCFSoftShadowMap` removed in Three 0.188) replaced with `PCFShadowMap`.
+- Menu, mission select, pause, and result copy no longer refer to "Levels"/"Start Adventure".
+
+### Known limitations
+
+- Third-person camera only (no free-look/first-person); no minimap yet. No physical-device GPU/battery profiling; Chrome-only automation. Audio listening pass, localization, and non-visual accessibility mode remain open. See README roadmap.
+
 ## [3.0.0-beta.1] — 2026-12-29
+
+Historical beta on `feat/3d-remake`: the 2D grid game rendered from a fixed high-angle Three.js camera. Superseded by `v4.0.0-beta.1`; preserved in git history and docs/releases.
 
 First beta of the full 3D remake on `feat/3d-remake`: the same game, levels, rules, save, audio, and UI, presented as a Three.js stylized sci-fi arena. `main` remains the 2D release (`v2.0.0`).
 

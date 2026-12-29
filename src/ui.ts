@@ -15,6 +15,8 @@ export type SettingsReturn = 'menu' | 'pause';
 
 export interface HudModel {
   levelIndex: number;
+  wave: number;
+  totalWaves: number;
   score: number;
   hp: number;
   combo: number;
@@ -169,6 +171,7 @@ export class GameUI {
   private readonly pauseBtn = byId<HTMLButtonElement>('pause-btn');
   private readonly scoreEl = byId<HTMLElement>('score');
   private readonly comboEl = byId<HTMLElement>('combo-chip');
+  private readonly waveChip = byId<HTMLElement>('wave-chip');
   private readonly heartsEl = byId<HTMLElement>('hearts');
   private readonly buffsEl = byId<HTMLElement>('buffs');
   private readonly worldDot = byId<HTMLElement>('world-dot');
@@ -193,6 +196,7 @@ export class GameUI {
   private buffRefs: BuffRef[] = [];
   private scoreSig = '';
   private comboSig = '';
+  private waveSig = '';
   private bossSig = '';
   private bossPctSig = '';
   private muteSig = '';
@@ -423,8 +427,8 @@ export class GameUI {
     const started = hasProgress(save);
     const index = Math.min(save.unlockedLevel, LEVELS.length - 1);
     const def = getLevel(index);
-    this.playLabel.textContent = started ? 'Continue Adventure' : 'Start Adventure';
-    this.playSub.textContent = `Level ${def.id} · ${def.name}`;
+    this.playLabel.textContent = started ? 'Continue Campaign' : 'Start Campaign';
+    this.playSub.textContent = `Mission ${def.id} · ${def.name}`;
   }
 
   renderLevels(save: SaveData): void {
@@ -449,7 +453,7 @@ export class GameUI {
 
       const num = document.createElement('span');
       num.className = 'level-num';
-      num.textContent = `LEVEL ${String(def.id).padStart(2, '0')}`;
+      num.textContent = `MISSION ${String(def.id).padStart(2, '0')}`;
       const worldEl = document.createElement('span');
       worldEl.className = 'level-world';
       worldEl.textContent = world.name;
@@ -467,7 +471,7 @@ export class GameUI {
         card.appendChild(starRow);
         card.setAttribute(
           'aria-label',
-          `Level ${def.id}: ${def.name}${def.bossName ? ', boss level' : ''}, ${stars} of 3 stars earned`,
+          `Mission ${def.id}: ${def.name}${def.bossName ? ', boss mission' : ''}, ${stars} of 3 stars earned`,
         );
         card.addEventListener('click', () => {
           this.b.onUiSound();
@@ -479,7 +483,7 @@ export class GameUI {
         lock.className = 'level-lock';
         lock.append(makeIcon('i-lock'), 'Locked');
         card.appendChild(lock);
-        card.setAttribute('aria-label', `Level ${def.id}: ${def.name}, locked`);
+        card.setAttribute('aria-label', `Mission ${def.id}: ${def.name}, locked`);
       }
 
       this.levelGrid.appendChild(card);
@@ -493,8 +497,8 @@ export class GameUI {
     this.resultStars.replaceChildren();
 
     if (result.won) {
-      this.resultKicker.textContent = isFinal ? 'Campaign Complete' : `Level ${def.id} Complete`;
-      this.resultTitle.textContent = isFinal ? 'Arena Champion!' : 'Arena Cleared!';
+      this.resultKicker.textContent = isFinal ? 'Campaign Complete' : `Mission ${def.id} Complete`;
+      this.resultTitle.textContent = isFinal ? 'Campaign Champion!' : 'Mission Cleared!';
       for (let i = 0; i < 3; i++) {
         const star = document.createElement('span');
         star.className = i < result.stars ? 'star is-earned' : 'star';
@@ -506,7 +510,7 @@ export class GameUI {
       const messages = [
         'Victory! Grab two more stars next time.',
         'Awesome! Clean tank driving.',
-        "Perfect run! You're a Neon Ace!",
+        "Perfect run! You're a 3D Ace!",
       ];
       let message = messages[Math.max(0, Math.min(2, result.stars - 1))];
       if (view.newBestStars) message += ' New star record!';
@@ -537,6 +541,9 @@ export class GameUI {
       );
 
       const bonuses: string[] = [];
+      if (result.waveBonus > 0) {
+        bonuses.push(`Wave clear bonus <b>+${result.waveBonus}</b>`);
+      }
       if (result.noDamageBonus > 0) {
         bonuses.push(`No-damage bonus <b>+${result.noDamageBonus}</b>`);
       }
@@ -545,10 +552,10 @@ export class GameUI {
       }
       this.resultBonus.innerHTML = bonuses.length
         ? bonuses.join(' · ')
-        : 'Clear faster and without damage for bonus points!';
+        : 'Clear faster, clear every wave, and take no damage for bonus points!';
 
       if (isFinal) {
-        this.btnResultPrimary.textContent = 'Level Select';
+        this.btnResultPrimary.textContent = 'Mission Select';
         this.btnResultSecondary.textContent = 'Replay Finale';
         this.btnResultTertiary.textContent = 'Quit to Menu';
         this.resultActions = {
@@ -558,9 +565,9 @@ export class GameUI {
         };
       } else {
         const next = getLevel(levelIndex + 1);
-        this.btnResultPrimary.textContent = `Next: Level ${next.id}`;
-        this.btnResultSecondary.textContent = 'Replay Level';
-        this.btnResultTertiary.textContent = 'Level Select';
+        this.btnResultPrimary.textContent = `Next: Mission ${next.id}`;
+        this.btnResultSecondary.textContent = 'Replay Mission';
+        this.btnResultTertiary.textContent = 'Mission Select';
         this.resultActions = {
           primary: () => this.b.onNext(),
           secondary: () => this.b.onRestart(),
@@ -580,17 +587,17 @@ export class GameUI {
       this.resultMessage.textContent = 'Every ace tries again. You’ve got this!';
       this.resultStats.replaceChildren(
         statCell('Score', formatNumber(result.score)),
-        statCell('Enemies popped', `${result.kills}/${result.totalEnemies}`),
+        statCell('Enemies defeated', `${result.kills}/${result.totalEnemies}`),
         statCell('Time', `${result.elapsed.toFixed(1)}s`),
         statCell('Max combo', `${result.maxCombo}`),
       );
       const left = Math.max(0, result.totalEnemies - result.kills);
       this.resultBonus.textContent =
         left > 0
-          ? `Almost there! ${left} enemy tank${left === 1 ? '' : 's'} left. Tip: hold FIRE and use blocks for cover.`
-          : 'Tip: hold FIRE and use blocks for cover.';
+          ? `Almost there! ${left} enemy tank${left === 1 ? '' : 's'} left. Tip: use solid cover and high ground, and watch the red aim beams.`
+          : 'Tip: use solid cover and high ground, and watch the red aim beams.';
       this.btnResultPrimary.textContent = 'Try Again';
-      this.btnResultSecondary.textContent = 'Level Select';
+      this.btnResultSecondary.textContent = 'Mission Select';
       this.btnResultTertiary.textContent = 'Quit to Menu';
       this.resultActions = {
         primary: () => this.b.onRetry(),
@@ -608,6 +615,7 @@ export class GameUI {
     this.buffRefs = [];
     this.scoreSig = '';
     this.comboSig = '';
+    this.waveSig = '';
     this.bossSig = '';
     this.bossPctSig = '';
     this.bossBar.hidden = true;
@@ -620,8 +628,8 @@ export class GameUI {
     this.worldDot.style.background = world.accent;
     this.worldDot.style.boxShadow = `0 0 14px ${world.accent}`;
     this.worldName.textContent = world.name;
-    this.levelLabel.textContent = `Level ${def.id} · ${def.name}`;
-    this.pauseSub.textContent = `Level ${def.id} · ${def.name}`;
+    this.levelLabel.textContent = `Mission ${def.id} · ${def.name}`;
+    this.pauseSub.textContent = `Mission ${def.id} · ${def.name}`;
   }
 
   updateHud(model: HudModel, muted: boolean): void {
@@ -679,6 +687,14 @@ export class GameUI {
       const label = `${Math.ceil(entry.time)}s`;
       if (ref.time.textContent !== label) ref.time.textContent = label;
     });
+
+    // Wave indicator.
+    const waveLabel = `WAVE ${model.wave}/${Math.max(1, model.totalWaves)}`;
+    if (waveLabel !== this.waveSig) {
+      this.waveSig = waveLabel;
+      this.waveChip.textContent = waveLabel;
+      this.waveChip.setAttribute('aria-label', `Wave ${model.wave} of ${model.totalWaves}`);
+    }
 
     // Score + combo.
     const scoreText = formatNumber(model.score);

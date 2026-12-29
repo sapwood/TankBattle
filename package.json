@@ -1,8 +1,8 @@
 {
   "name": "tank-battle-neon-arena",
-  "version": "3.0.0-beta.1",
+  "version": "4.0.0-beta.1",
   "private": true,
-  "description": "Tank Battle: Neon Arena — 3D remake. A kid-friendly stylized sci-fi arena tank arcade adventure built with Three.js, TypeScript, and Vite; PWA with desktop and mobile controls.",
+  "description": "Tank Battle: Neon Arena 3D — a third-person chase-camera tank campaign. A kid-friendly stylized sci-fi 3D adventure with ramps, bridges, cover, bosses, waves, and PWA offline play.",
   "type": "module",
   "license": "UNLICENSED",
   "engines": {

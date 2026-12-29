@@ -6,16 +6,16 @@
     <meta name="theme-color" content="#070b24" />
     <meta
       name="description"
-      content="Tank Battle: Neon Arena — a friendly neon tank arcade adventure for kids and families. 12 levels, bosses, power-ups, and touch controls."
+      content="Tank Battle: Neon Arena 3D — a third-person chase-camera tank campaign for kids and families. 9 missions across 3 worlds, ramps, bridges, cover, bosses, and touch controls."
     />
-    <meta property="og:title" content="Tank Battle: Neon Arena" />
-    <meta property="og:description" content="Roll out, power up, and light up the grid! A kid-friendly neon tank arcade adventure." />
+    <meta property="og:title" content="Tank Battle: Neon Arena 3D" />
+    <meta property="og:description" content="Command a tank from behind the turret! A kid-friendly third-person 3D neon tank campaign." />
     <meta property="og:type" content="website" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <title>Tank Battle: Neon Arena</title>
+    <title>Tank Battle: Neon Arena 3D</title>
   </head>
   <body>
     <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -104,12 +104,15 @@
           <div class="hud-level">
             <span class="world-dot" id="world-dot"></span>
             <div class="hud-level-text">
-              <span class="eyebrow" id="world-name">Cyan Courtyard</span>
-              <strong id="level-label">Level 1 · First Sparks</strong>
+              <span class="eyebrow" id="world-name">Cyan Outpost</span>
+              <strong id="level-label">Mission 1 · Ridge Runner</strong>
             </div>
           </div>
           <div class="hud-center">
-            <div class="hearts" id="hearts" role="img" aria-label="Hearts remaining"></div>
+            <div class="hearts-row">
+              <div class="hearts" id="hearts" role="img" aria-label="Hearts remaining"></div>
+              <span class="wave-chip" id="wave-chip" aria-label="Wave">WAVE 1/2</span>
+            </div>
             <div class="buffs" id="buffs" aria-label="Active power-ups"></div>
           </div>
           <div class="hud-actions">
@@ -129,11 +132,11 @@
 
         <div class="stage-wrap" id="stage-wrap">
           <div class="stage" id="stage">
-            <canvas id="game-canvas" width="960" height="540" role="img" aria-label="Neon tank arena playfield"></canvas>
+            <canvas id="game-canvas" width="1280" height="720" role="img" aria-label="3D tank arena seen from behind the player's tank"></canvas>
             <div class="boss-bar" id="boss-bar" hidden>
               <div class="boss-bar-head">
                 <span class="boss-badge">BOSS</span>
-                <span id="boss-name">CAPTAIN GLITCH</span>
+                <span id="boss-name">SENTINEL PRIME</span>
               </div>
               <div class="boss-track" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="boss-track">
                 <i id="boss-fill"></i>
@@ -158,8 +161,8 @@
         </div>
 
         <p class="key-hints" id="key-hints">
-          <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> / <kbd>WASD</kbd> move</span>
-          <span><kbd>SPACE</kbd> fire</span>
+          <span><kbd>W</kbd><kbd>S</kbd> drive · <kbd>A</kbd><kbd>D</kbd> steer</span>
+          <span>Mouse aim · <kbd>Click</kbd> / <kbd>SPACE</kbd> fire</span>
           <span><kbd>ESC</kbd> pause</span>
         </p>
       </div>
@@ -169,27 +172,27 @@
         <section class="screen screen-menu" data-screen="menu" hidden aria-labelledby="game-title">
           <div class="menu-inner">
             <div class="brand">
-              <span class="brand-kicker">Kid-friendly neon arcade</span>
+              <span class="brand-kicker">Third-person 3D chase campaign</span>
               <h1 class="brand-title" id="game-title">
                 <span>Tank Battle</span>
-                <strong>Neon Arena</strong>
+                <strong>Neon Arena 3D</strong>
               </h1>
-              <p class="brand-tagline">Roll out, power up, and light up the grid!</p>
+              <p class="brand-tagline">Ride behind the turret. Climb ramps, hold the high ground, and roll out!</p>
             </div>
 
             <div class="menu-card">
               <button type="button" class="btn btn-primary btn-play" id="btn-play">
                 <span class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-play" /></svg></span>
                 <span class="btn-play-text">
-                  <strong id="play-label">Start Adventure</strong>
-                  <small id="play-sub">Level 1 · First Sparks</small>
+                  <strong id="play-label">Start Campaign</strong>
+                  <small id="play-sub">Mission 1 · Ridge Runner</small>
                 </span>
                 <svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
               </button>
 
               <div class="menu-row">
                 <button type="button" class="btn btn-secondary" id="btn-levels">
-                  <svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Level Select
+                  <svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Mission Select
                 </button>
                 <button type="button" class="btn btn-secondary" id="btn-howto">
                   <svg class="icon" aria-hidden="true"><use href="#i-book" /></svg>How to Play
@@ -199,7 +202,7 @@
               <div class="menu-meta">
                 <span class="meta-pill">
                   <svg class="icon icon-star" aria-hidden="true"><use href="#i-star" /></svg>
-                  <span id="menu-stars">0 / 36 stars</span>
+                  <span id="menu-stars">0 / 27 stars</span>
                 </span>
                 <span class="meta-pill">
                   <svg class="icon" aria-hidden="true"><use href="#i-trophy" /></svg>
@@ -211,7 +214,7 @@
               </div>
             </div>
 
-            <p class="menu-footnote">No downloads. No accounts. Just tanks. <span>·</span> Plays offline too!</p>
+            <p class="menu-footnote">9 missions · 3 worlds · 3 bosses <span>·</span> Plays offline too!</p>
           </div>
         </section>
 
@@ -223,12 +226,12 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-back" /></svg>Menu
               </button>
               <div class="panel-title">
-                <h2 id="levels-title">Level Select</h2>
-                <p>Collect all 3 stars in every arena.</p>
+                <h2 id="levels-title">Mission Select</h2>
+                <p>Collect all 3 stars in every 3D arena.</p>
               </div>
               <span class="meta-pill">
                 <svg class="icon icon-star" aria-hidden="true"><use href="#i-star" /></svg>
-                <span id="levels-total">0 / 36</span>
+                <span id="levels-total">0 / 27</span>
               </span>
             </header>
             <div class="level-grid" id="level-grid"></div>
@@ -252,49 +255,47 @@
             <div class="howto-grid">
               <article class="howto-card">
                 <span class="howto-badge badge-cyan">1</span>
-                <h3>Move &amp; Fire</h3>
+                <h3>Drive, Aim &amp; Fire</h3>
                 <ul class="howto-list">
-                  <li><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd></span><em>Keyboard</em></li>
-                  <li><span><kbd>SPACE</kbd> or <kbd>J</kbd></span><em>Fire (hold it!)</em></li>
+                  <li><span><kbd>W</kbd><kbd>S</kbd> drive · <kbd>A</kbd><kbd>D</kbd> steer</span><em>Keyboard</em></li>
+                  <li><span>Mouse aim · <kbd>Click</kbd> / <kbd>SPACE</kbd></span><em>Fire</em></li>
                   <li><span><kbd>ESC</kbd> or <kbd>P</kbd></span><em>Pause</em></li>
-                  <li><span>Left pad + <strong>FIRE</strong></span><em>Touch</em></li>
-                  <li><span>Stick / D-pad + <strong>A</strong></span><em>Gamepad</em></li>
+                  <li><span>Left pad + <strong>FIRE</strong> (auto-aim)</span><em>Touch</em></li>
+                  <li><span>Stick + <strong>A</strong> / <strong>RT</strong></span><em>Gamepad</em></li>
                 </ul>
+                <p class="howto-tip">The camera rides behind your tank. The turret follows your cursor while the hull drives — brake before reversing and look for ramps onto raised decks!</p>
               </article>
 
               <article class="howto-card">
                 <span class="howto-badge badge-pink">2</span>
-                <h3>Grab Power-Ups</h3>
+                <h3>Grab Supply Drops</h3>
                 <ul class="power-list">
                   <li>
                     <span class="pdot pdot-triple">T</span>
-                    <div><strong>Triple Shot</strong><small>Three shots at once for 10 seconds.</small></div>
+                    <div><strong>Triple Shot</strong><small>Three-shell fan for 12 seconds.</small></div>
                   </li>
                   <li>
                     <span class="pdot pdot-rapid">R</span>
-                    <div><strong>Rapid Fire</strong><small>Shoot much faster for 10 seconds.</small></div>
+                    <div><strong>Rapid Fire</strong><small>Reloads much faster for 12 seconds.</small></div>
                   </li>
                   <li>
                     <span class="pdot pdot-shield">S</span>
-                    <div><strong>Shield</strong><small>Blocks every hit for 8 seconds.</small></div>
-                  </li>
-                  <li>
-                    <span class="pdot pdot-bomb">B</span>
-                    <div><strong>Mega Bomb</strong><small>Blasts every enemy on the field!</small></div>
+                    <div><strong>Shield</strong><small>Blocks every hit for 9 seconds.</small></div>
                   </li>
                   <li>
                     <span class="pdot pdot-life">H</span>
-                    <div><strong>Extra Heart</strong><small>Restores one heart, up to five.</small></div>
+                    <div><strong>Repair Kit</strong><small>Restores one heart, up to four.</small></div>
                   </li>
                 </ul>
+                <p class="howto-tip">Clear a wave to drop a glowing supply pickup somewhere in the arena. Drive over it to collect it during the breather!</p>
               </article>
 
               <article class="howto-card">
                 <span class="howto-badge badge-gold">3</span>
                 <h3>Earn 3 Stars</h3>
                 <ul class="star-rules">
-                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Win the arena</strong><small>Clear every enemy tank.</small></div></li>
-                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Keep every heart</strong><small>Take no damage during the level.</small></div></li>
+                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Clear every wave</strong><small>Defeat all enemy tanks, including the boss on the final wave.</small></div></li>
+                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Keep every heart</strong><small>Take no damage during the mission.</small></div></li>
                   <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Beat the par time</strong><small>Finish before the target time.</small></div></li>
                 </ul>
               </article>
@@ -303,12 +304,12 @@
                 <span class="howto-badge badge-violet">4</span>
                 <h3>Know Your Foes</h3>
                 <ul class="foe-list">
-                  <li><span class="foe-dot" style="--fc: #ffd23f"></span><div><strong>Scout</strong><small>Fast and zippy. One hit pops it.</small></div></li>
-                  <li><span class="foe-dot" style="--fc: #5ee06a"></span><div><strong>Brute</strong><small>Slow with 3 pips of armor.</small></div></li>
-                  <li><span class="foe-dot" style="--fc: #ff8a3d"></span><div><strong>Bomber</strong><small>Drops mines — watch the orange ring!</small></div></li>
-                  <li><span class="foe-dot foe-boss" style="--fc: #c77dff"></span><div><strong>Boss</strong><small>Every third arena. Dodge the triple shots!</small></div></li>
+                  <li><span class="foe-dot" style="--fc: #ffd23f"></span><div><strong>Scout</strong><small>Fast flanker with light armor.</small></div></li>
+                  <li><span class="foe-dot" style="--fc: #5ee06a"></span><div><strong>Brute</strong><small>Slow and heavily armored. Use cover and high ground.</small></div></li>
+                  <li><span class="foe-dot" style="--fc: #ff8a3d"></span><div><strong>Bomber</strong><small>Drops fused mines — back away from the red rings!</small></div></li>
+                  <li><span class="foe-dot foe-boss" style="--fc: #c77dff"></span><div><strong>Boss</strong><small>Every third mission. Fires shell fans and radial barrages!</small></div></li>
                 </ul>
-                <p class="howto-tip">Enemies flash a dotted aim line before firing. Step out of the lane or hide behind a block!</p>
+                <p class="howto-tip">Enemies show a red targeting beam before firing. Break line of sight behind solid cover or drop behind a ridge — raised decks let you fire over low walls!</p>
               </article>
             </div>
           </div>
@@ -369,7 +370,7 @@
           <div class="modal-card">
             <span class="modal-kicker">Take a breather</span>
             <h2 id="pause-title">Paused</h2>
-            <p class="modal-sub" id="pause-sub">Level 1 · First Sparks</p>
+            <p class="modal-sub" id="pause-sub">Mission 1 · Ridge Runner</p>
             <div class="stack">
               <button type="button" class="btn btn-primary" id="btn-resume">
                 <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>Resume
@@ -392,17 +393,17 @@
         <!-- Result -->
         <section class="screen screen-modal" data-screen="result" hidden aria-labelledby="result-title">
           <div class="modal-card result-card">
-            <span class="modal-kicker" id="result-kicker">Level Complete</span>
+            <span class="modal-kicker" id="result-kicker">Mission Complete</span>
             <h2 id="result-title">Arena Cleared!</h2>
             <div class="result-stars" id="result-stars" aria-label="Stars earned"></div>
             <p class="result-msg" id="result-message"></p>
             <div class="result-stats" id="result-stats"></div>
             <p class="result-bonus" id="result-bonus"></p>
             <div class="stack">
-              <button type="button" class="btn btn-primary" id="btn-result-primary">Next Level</button>
+              <button type="button" class="btn btn-primary" id="btn-result-primary">Next Mission</button>
               <div class="menu-row">
                 <button type="button" class="btn btn-secondary" id="btn-result-secondary">Replay</button>
-                <button type="button" class="btn btn-ghost" id="btn-result-tertiary">Level Select</button>
+                <button type="button" class="btn btn-ghost" id="btn-result-tertiary">Mission Select</button>
               </div>
             </div>
           </div>
