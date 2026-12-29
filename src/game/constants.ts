@@ -53,11 +53,11 @@ export const DIR_LABEL: Record<Dir, string> = {
 };
 
 export const TANK_COLORS: Record<TankKind, string> = {
-  player: '#35e0ff',
-  scout: '#ffd23f',
-  heavy: '#5ee06a',
-  bomber: '#ff8a3d',
-  boss: '#c77dff',
+  player: '#2fd0e3',
+  scout: '#ffbd1f',
+  heavy: '#4fd16b',
+  bomber: '#ff8a4c',
+  boss: '#a56bff',
 };
 
 export const ENEMY_NAMES: Record<TankKind, string> = {
@@ -93,11 +93,11 @@ export interface PowerInfo {
 }
 
 export const POWER_INFO: Record<PowerKind, PowerInfo> = {
-  triple: { name: 'Triple Shot', short: 'Triple', color: '#ffd23f', duration: 10, blurb: 'Fires three shots at once.' },
-  rapid: { name: 'Rapid Fire', short: 'Rapid', color: '#ff9f43', duration: 10, blurb: 'Fires much faster.' },
-  shield: { name: 'Shield', short: 'Shield', color: '#6cff8f', duration: 8, blurb: 'Blocks every hit while active.' },
-  bomb: { name: 'Mega Bomb', short: 'Bomb', color: '#c77dff', duration: 0, blurb: 'Blasts every enemy instantly.' },
-  life: { name: 'Extra Heart', short: 'Heart', color: '#ff5c7a', duration: 0, blurb: 'Restores one heart.' },
+  triple: { name: 'Triple Shot', short: 'Triple', color: '#ffc93c', duration: 10, blurb: 'Fires three shots at once.' },
+  rapid: { name: 'Rapid Fire', short: 'Rapid', color: '#ff8a4c', duration: 10, blurb: 'Fires much faster.' },
+  shield: { name: 'Bubble Shield', short: 'Shield', color: '#46d989', duration: 8, blurb: 'Blocks every hit while active.' },
+  bomb: { name: 'Mega Bomb', short: 'Bomb', color: '#a56bff', duration: 0, blurb: 'Blasts every enemy instantly.' },
+  life: { name: 'Extra Heart', short: 'Heart', color: '#ff4f7d', duration: 0, blurb: 'Restores one heart.' },
 };
 
 export const POWER_ORDER: readonly PowerKind[] = ['triple', 'rapid', 'shield', 'bomb', 'life'];

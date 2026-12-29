@@ -83,7 +83,7 @@ function init(): void {
 
   let bannerText = '';
   let bannerSub = '';
-  let bannerColor = '#8ff0ff';
+  let bannerColor = '#ff5fa2';
   let bannerTimer = 0;
   let bannerDuration = 1.5;
 
@@ -95,6 +95,15 @@ function init(): void {
   window.addEventListener('pointerdown', unlockAudio, { capture: true });
   window.addEventListener('keydown', unlockAudio, { capture: true });
   window.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+
+  // Never let a run continue unseen: auto-pause when the tab is hidden or the window loses focus.
+  const pauseIfPlaying = (): void => {
+    if (state === 'playing' && !ending) pauseGame();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseIfPlaying();
+  });
+  window.addEventListener('blur', pauseIfPlaying);
 
   // ----------------------------------------------------------------------- UI
 
@@ -401,7 +410,7 @@ function init(): void {
                 : e.total > 0
                   ? `Wave ${e.wave} of ${e.total}`
                   : `${runMode === 'daily' ? 'Daily Challenge' : 'Endless Survival'} · Wave ${e.wave}`,
-              e.boss ? '#ffb0ff' : '#8ff0ff',
+              e.boss ? '#b388ff' : '#ff6fb0',
               1.5,
             );
           }
@@ -409,7 +418,7 @@ function init(): void {
         case 'waveClear':
           if (!e.final) {
             audio.play('waveClear');
-            setBanner('WAVE CLEAR', `+${e.bonus} · Supply drop!`, '#8dffb0', 1.25);
+            setBanner('WAVE CLEAR', `+${e.bonus} · Supply drop!`, '#ffb703', 1.25);
           }
           break;
         case 'arenaChanged':
@@ -508,13 +517,13 @@ function init(): void {
     const age = Math.max(0, segmentStart - countdown);
     const scale = 1.28 - 0.28 * Math.min(1, age / 0.15);
     const alpha = countLabel === 'GO!' ? 1 : Math.max(0, Math.min(1, (0.4 - age) / 0.08));
-    return { scale, alpha, color: countLabel === 'GO!' ? '#8dffb0' : '#8ff0ff' };
+    return { scale, alpha, color: countLabel === 'GO!' ? '#ffb703' : '#ff6fb0' };
   }
 
   function drawGoFlash(): void {
     if (goFlash <= 0) return;
     const a = Math.min(1, goFlash / 0.2);
-    renderer.drawBanner('GO!', 1 + (0.5 - goFlash) * 0.4, a, '#8dffb0');
+    renderer.drawBanner('GO!', 1 + (0.5 - goFlash) * 0.4, a, '#ffb703');
   }
 
   // ---------------------------------------------------------------------- loop
@@ -607,13 +616,6 @@ function init(): void {
     prefersReducedMotion = event.matches;
     renderer.setPreferences(effectiveMotion(), save.settings.screenShake);
     document.body.classList.toggle('reduce-motion', effectiveMotion());
-  });
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state === 'playing' && !ending) pauseGame();
-  });
-  window.addEventListener('blur', () => {
-    if (state === 'playing' && !ending) pauseGame();
   });
 
   // QA hooks are exposed only when the URL includes ?debug=1.

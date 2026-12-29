@@ -164,7 +164,7 @@ describe('GameSim — waves', () => {
   it('spawns bosses only on the final wave and lets mega bombs chip them in phases', () => {
     const sim = new GameSim(2, { rng: steadyRng });
     protect(sim);
-    expect(sim.level.bossName).toBe('CAPTAIN GLITCH');
+    expect(sim.level.bossName).toBe('BUBBLEGUM BANDIT');
     expect(sim.totalWaves).toBe(4);
     expect(sim.totalEnemies).toBe(campaignEnemyTotal(2));
     expect(sim.boss).toBeNull();
@@ -533,7 +533,7 @@ describe('GameSim — combat, pickups and AI', () => {
     expect(heavy.hp).toBe(3);
     expect(sim.tanks.some((t) => t.kind === 'scout')).toBe(true);
 
-    // Emerald Circuit (world 2) brutes carry one extra armor pip.
+    // Mint Sprinkles (world 2) brutes carry one extra armor pip.
     const later = new GameSim(9, { rng: steadyRng });
     protect(later);
     step(later, 2.0, IDLE);
@@ -585,7 +585,7 @@ describe('GameSim — Endless Survival', () => {
     }
     expect(sim.wave).toBe(5);
     expect(sim.levelIndex).toBe(1);
-    expect(sim.level.name).toBe('Twin Lanes');
+    expect(sim.level.name).toBe('Twin Swirls');
     const arenaEvents = sim.consumeEvents();
     expect(arenaEvents.some((e) => e.type === 'arenaChanged' && e.levelIndex === 1)).toBe(true);
 
@@ -595,7 +595,7 @@ describe('GameSim — Endless Survival', () => {
     expect(boss).toBeTruthy();
     expect(boss!.kind).toBe('boss');
     expect(boss!.hp).toBe(11);
-    expect(sim.bossName).toBe('ARENA WARDEN');
+    expect(sim.bossName).toBe('CANDY WARDEN');
   });
 
   it('ends an endless run on death and reports waves cleared without stars', () => {
@@ -667,7 +667,7 @@ describe('GameSim — Daily Challenge', () => {
     expect(seen.has(3)).toBe(true);
     expect(seen.has(4)).toBe(true);
     step(sim, 1.7, IDLE);
-    expect(sim.bossName).toBe('ARENA WARDEN');
+    expect(sim.bossName).toBe('CANDY WARDEN');
 
     sim.player.invuln = 0;
     sim.debugHurtPlayer(3);

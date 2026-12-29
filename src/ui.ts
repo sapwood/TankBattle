@@ -177,6 +177,8 @@ export class GameUI {
   private readonly btnResultPrimary = byId<HTMLButtonElement>('btn-result-primary');
   private readonly btnResultSecondary = byId<HTMLButtonElement>('btn-result-secondary');
   private readonly btnResultTertiary = byId<HTMLButtonElement>('btn-result-tertiary');
+  private readonly btnResultShare = byId<HTMLButtonElement>('btn-result-share');
+  private readonly shareLabel = byId<HTMLElement>('share-label');
 
   // HUD
   private readonly muteBtn = byId<HTMLButtonElement>('mute-btn');
@@ -202,6 +204,8 @@ export class GameUI {
   private resetTimer: number | null = null;
   private resultActions: { primary: () => void; secondary: () => void; tertiary: () => void } | null =
     null;
+  private shareText = '';
+  private shareTimer: number | null = null;
 
   // HUD signatures keep per-frame DOM writes to a minimum.
   private heartSig = '';
@@ -260,6 +264,10 @@ export class GameUI {
     bind(this.btnResultPrimary, () => this.resultActions?.primary());
     bind(this.btnResultSecondary, () => this.resultActions?.secondary());
     bind(this.btnResultTertiary, () => this.resultActions?.tertiary());
+    this.btnResultShare.addEventListener('click', () => {
+      this.b.onUiSound();
+      this.handleShare();
+    });
 
     bind(this.pauseBtn, () => this.b.onPause());
     bind(this.muteBtn, () => this.b.onToggleMute());
@@ -526,10 +534,50 @@ export class GameUI {
     });
   }
 
+  private resetShareLabel(): void {
+    if (this.shareTimer !== null) {
+      window.clearTimeout(this.shareTimer);
+      this.shareTimer = null;
+    }
+    this.shareLabel.textContent = 'Share result';
+  }
+
+  private handleShare(): void {
+    const text = this.shareText;
+    if (!text) return;
+    const settle = (ok: boolean): void => {
+      this.shareLabel.textContent = ok ? 'Copied!' : 'Copy failed';
+      if (this.shareTimer !== null) window.clearTimeout(this.shareTimer);
+      this.shareTimer = window.setTimeout(() => this.resetShareLabel(), 1800);
+    };
+    const fallback = (): void => {
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        settle(ok);
+      } catch {
+        settle(false);
+      }
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(() => settle(true)).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
   renderResult(view: ResultView): void {
     const { result, levelIndex, isFinal } = view;
     const isEndless = result.mode === 'endless';
     const isDaily = result.mode === 'daily';
+    this.resetShareLabel();
     this.resultCard.classList.toggle('is-endless', isEndless);
     this.resultCard.classList.toggle('is-daily', isDaily);
     this.resultCard.classList.toggle('is-lost', isEndless || isDaily ? !isDaily : !result.won);
@@ -544,6 +592,7 @@ export class GameUI {
       this.resultMessage.textContent = view.newBestScore
         ? `You cleared ${result.wavesCleared} ${wavesWord} in today's arena!`
         : `You cleared ${result.wavesCleared} ${wavesWord}. Today's best: ${formatNumber(view.dailyBest)}.`;
+      this.shareText = `I scored ${formatNumber(result.score)} on today's Daily Challenge in Tank Battle: Candy Kingdom with a ${view.dailyStreak}-day streak!`;
       this.resultStats.replaceChildren(
         statCell('Score', formatNumber(result.score), view.newBestScore ? 'New best!' : undefined),
         statCell('Waves cleared', String(result.wavesCleared), `Reached wave ${result.wave}`),
@@ -582,6 +631,7 @@ export class GameUI {
       this.resultMessage.textContent = view.newBestScore
         ? `You held the arena for ${result.wavesCleared} ${wavesWord}!`
         : `You held the arena for ${result.wavesCleared} ${wavesWord}. Best run: ${formatNumber(view.endlessBest)}.`;
+      this.shareText = `I survived ${result.wavesCleared} waves and scored ${formatNumber(result.score)} in Endless Survival in Tank Battle: Candy Kingdom!`;
       this.resultStats.replaceChildren(
         statCell(
           'Score',
@@ -611,6 +661,9 @@ export class GameUI {
     }
 
     const def = getLevel(levelIndex);
+    this.shareText = result.won
+      ? `I cleared Level ${def.id} · ${def.name} with ${result.stars}/3 stars and ${formatNumber(result.score)} points in Tank Battle: Candy Kingdom!`
+      : `I'm training to become a Candy Kingdom ace — ${result.kills}/${result.totalEnemies} enemies popped and ${formatNumber(result.score)} points!`;
 
     if (result.won) {
       this.resultKicker.textContent = isFinal ? 'Campaign Complete' : `Level ${def.id} Complete`;
@@ -624,9 +677,9 @@ export class GameUI {
       this.resultStars.setAttribute('aria-label', `${result.stars} of 3 stars earned`);
 
       const messages = [
-        'Victory! Grab two more stars next time.',
-        'Awesome! Clean tank driving.',
-        "Perfect run! You're a Neon Ace!",
+        'Sweet win! Grab two more stars next time.',
+        'Awesome! Clean candy tank driving.',
+        "Perfect run! You're a Candy Ace!",
       ];
       let message = messages[Math.max(0, Math.min(2, result.stars - 1))];
       if (view.newBestStars) message += ' New star record!';

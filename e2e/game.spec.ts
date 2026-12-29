@@ -19,7 +19,7 @@ async function collectErrors(page: Page): Promise<string[]> {
   return errors;
 }
 
-test.describe('Tank Battle: Neon Arena', () => {
+test.describe('Tank Battle: Candy Kingdom', () => {
   test('desktop: menu, play, move, fire, pause, resume', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Desktop input test');
     const errors = await collectErrors(page);
@@ -98,7 +98,7 @@ test.describe('Tank Battle: Neon Arena', () => {
     expect(saved.highScore).toBeGreaterThan(0);
 
     await page.locator('#btn-result-primary').click();
-    await expect(page.locator('#level-label')).toHaveText('Level 2 · Twin Lanes');
+    await expect(page.locator('#level-label')).toHaveText('Level 2 · Twin Swirls');
     let snap = await snapshot(page);
     expect(snap.level).toBe(1);
     expect(snap.wave).toBe(1);
@@ -119,7 +119,7 @@ test.describe('Tank Battle: Neon Arena', () => {
     await expect(page.locator('.screen[data-screen="levels"]')).toBeVisible();
     await expect(page.locator('#level-grid .level-card')).toHaveCount(12);
     await expect(page.locator('#level-grid .level-card:not(:disabled)')).toHaveCount(3);
-    await expect(page.locator('#level-grid .level-card').nth(2)).toContainText('Captain Glitch');
+    await expect(page.locator('#level-grid .level-card').nth(2)).toContainText('Bubblegum Bandit');
     await expect(page.locator('#level-grid .level-card').nth(2).locator('.level-boss')).toBeVisible();
     await expect(page.locator('#level-grid .level-card').nth(3)).toBeDisabled();
     await expect(page.locator('#levels-total')).toHaveText('6 / 36');
@@ -127,7 +127,7 @@ test.describe('Tank Battle: Neon Arena', () => {
     await page.locator('#btn-levels-back').click();
     await expect(page.locator('.screen[data-screen="menu"]')).toBeVisible();
     await expect(page.locator('#play-label')).toHaveText('Continue Adventure');
-    await expect(page.locator('#play-sub')).toHaveText('Level 3 · Captain Glitch');
+    await expect(page.locator('#play-sub')).toHaveText('Level 3 · Bubblegum Bandit');
     await expect(page.locator('#menu-stars')).toHaveText('6 / 36 stars');
 
     expect(errors).toEqual([]);
@@ -153,7 +153,7 @@ test.describe('Tank Battle: Neon Arena', () => {
 
     await page.locator('#btn-result-primary').click();
     await expect(page.locator('.screen[data-screen="result"]')).toBeHidden();
-    await expect(page.locator('#level-label')).toHaveText('Level 1 · First Sparks');
+    await expect(page.locator('#level-label')).toHaveText('Level 1 · Sugar Spark');
     const snap = await snapshot(page);
     expect(snap.state).toBe('playing');
     expect(snap.hp).toBe(3);
@@ -173,7 +173,7 @@ test.describe('Tank Battle: Neon Arena', () => {
       (window as unknown as { __TANK_DEBUG__: { startLevel(i: number): void } }).__TANK_DEBUG__.startLevel(2),
     );
     await skipCountdown(page);
-    await expect(page.locator('#level-label')).toHaveText('Level 3 · Captain Glitch');
+    await expect(page.locator('#level-label')).toHaveText('Level 3 · Bubblegum Bandit');
     await expect(page.locator('#boss-bar')).toBeHidden();
     let snap = await snapshot(page);
     expect(snap.level).toBe(2);
@@ -197,7 +197,7 @@ test.describe('Tank Battle: Neon Arena', () => {
     }
     await expect(page.locator('#wave-chip')).toHaveText('WAVE 4/4');
     await expect(page.locator('#boss-bar')).toBeVisible({ timeout: 4000 });
-    await expect(page.locator('#boss-name')).toHaveText('CAPTAIN GLITCH');
+    await expect(page.locator('#boss-name')).toHaveText('BUBBLEGUM BANDIT');
     await expect(page.locator('#boss-track')).toHaveAttribute('aria-valuenow', '100');
     snap = await snapshot(page);
     expect(snap.wave).toBe(4);
@@ -217,7 +217,7 @@ test.describe('Tank Battle: Neon Arena', () => {
     await page.goto('/?debug=1');
     await page.locator('#btn-endless').click();
     await expect(page.locator('#app')).toHaveAttribute('data-state', 'playing');
-    await expect(page.locator('#level-label')).toHaveText('Cyan Courtyard');
+    await expect(page.locator('#level-label')).toHaveText('Strawberry Swirl');
     await skipCountdown(page);
 
     let snap = await snapshot(page);
@@ -344,6 +344,10 @@ test.describe('Tank Battle: Neon Arena', () => {
     await expect(page.locator('#btn-result-primary')).toHaveText('Try Again');
     await expect(page.locator('#btn-result-secondary')).toHaveText('Level Select');
     await expect(page.locator('#btn-result-tertiary')).toHaveText('Quit to Menu');
+    await expect(page.locator('#btn-result-share')).toBeVisible();
+    await expect(page.locator('#share-label')).toHaveText('Share result');
+    await page.locator('#btn-result-share').click();
+    await expect(page.locator('#share-label')).toHaveText(/Copied!|Copy failed/);
 
     const saved = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('neonTankArena.save.v2') ?? '{}'),

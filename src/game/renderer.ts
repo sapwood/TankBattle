@@ -16,6 +16,70 @@ import { dirAngle, type GameSim } from './simulation';
 import type { Dir, PowerKind, SimEvent, Tank } from './types';
 
 const TAU = Math.PI * 2;
+const BERRY = '#4a2340';
+const CANDY_COLORS = ['#ff5fa2', '#ffc93c', '#2fd0e3', '#46d989', '#a56bff', '#ff8a4c'];
+
+function drawLollipop(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  alpha: number,
+  spin = 0,
+): void {
+  g.save();
+  g.globalAlpha = alpha;
+  g.translate(x, y);
+  g.rotate(spin);
+  g.fillStyle = 'rgba(255,255,255,.85)';
+  g.beginPath();
+  g.arc(0, 0, r * 1.04, 0, TAU);
+  g.fill();
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(0, 0, r * 0.92, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#fff9f2';
+  g.lineWidth = r * 0.26;
+  g.lineCap = 'round';
+  g.beginPath();
+  const turns = 2.35;
+  for (let i = 0; i <= 38; i++) {
+    const k = i / 38;
+    const a = k * TAU * turns;
+    const rad = r * (0.1 + k * 0.72);
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) g.moveTo(px, py);
+    else g.lineTo(px, py);
+  }
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.45)';
+  g.beginPath();
+  g.ellipse(-r * 0.34, -r * 0.42, r * 0.24, r * 0.14, -0.6, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+function drawSprinkle(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  len: number,
+  color: string,
+  rot: number,
+  alpha = 1,
+): void {
+  g.save();
+  g.globalAlpha = alpha;
+  g.translate(x, y);
+  g.rotate(rot);
+  g.fillStyle = color;
+  rr(g, -len / 2, -len * 0.16, len, len * 0.32, len * 0.16);
+  g.fill();
+  g.restore();
+}
 
 interface Particle {
   kind: 'spark' | 'ring' | 'smoke' | 'confetti' | 'star';
@@ -195,7 +259,8 @@ export class Renderer2D {
     const b = c.getContext('2d');
     if (!b) return c;
 
-    const grad = b.createRadialGradient(VIEW_W / 2, VIEW_H * 0.46, 40, VIEW_W / 2, VIEW_H / 2, 640);
+    // Bright frosted-candy backdrop: pastel gradient, soft sugar clouds, lollipop swirls, sprinkles.
+    const grad = b.createLinearGradient(0, 0, 0, VIEW_H);
     grad.addColorStop(0, world.bgInner);
     grad.addColorStop(1, world.bgOuter);
     b.fillStyle = grad;
@@ -203,76 +268,108 @@ export class Renderer2D {
 
     const rand = seeded(worldIndex * 977 + 13);
 
-    // Soft nebula dust.
-    b.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 7; i++) {
+    // Wide diagonal candy stripes, very soft so the playfield stays readable.
+    b.save();
+    b.translate(VIEW_W / 2, VIEW_H / 2);
+    b.rotate(-0.42);
+    b.fillStyle = 'rgba(255,255,255,.11)';
+    for (let i = -9; i <= 9; i += 2) {
+      b.fillRect(i * 92 - 46, -520, 52, 1040);
+    }
+    b.restore();
+
+    // Sugar clouds / frosting blobs.
+    for (let i = 0; i < 8; i++) {
       const x = rand() * VIEW_W;
       const y = rand() * VIEW_H;
-      const r = 120 + rand() * 180;
+      const r = 110 + rand() * 170;
       const g = b.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, rgba(world.accent, 0.06));
-      g.addColorStop(1, rgba(world.accent, 0));
+      g.addColorStop(0, 'rgba(255,255,255,.38)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
       b.fillStyle = g;
       b.fillRect(x - r, y - r, r * 2, r * 2);
     }
-    b.globalCompositeOperation = 'source-over';
 
-    // Star specks.
-    for (let i = 0; i < 90; i++) {
+    // Lollipop swirls tucked around the edges.
+    const pops: Array<[number, number, number, string]> = [
+      [88, 488, 62, world.accent],
+      [874, 70, 58, '#ffc93c'],
+      [838, 478, 46, '#46d989'],
+      [118, 90, 42, '#a56bff'],
+      [486, 44, 28, '#ff8a4c'],
+    ];
+    pops.forEach(([x, y, r, color], i) => {
+      drawLollipop(b, x, y, r, color, 0.26, i * 0.7);
+    });
+
+    // Polka dots and sprinkles.
+    for (let i = 0; i < 26; i++) {
       const x = rand() * VIEW_W;
       const y = rand() * VIEW_H;
-      const r = 0.5 + rand() * 1.3;
-      b.fillStyle = rgba('#ffffff', 0.08 + rand() * 0.32);
+      const r = 5 + rand() * 13;
+      b.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,.26)' : rgba(world.accent, 0.12);
       b.beginPath();
       b.arc(x, y, r, 0, TAU);
       b.fill();
     }
+    for (let i = 0; i < 54; i++) {
+      drawSprinkle(
+        b,
+        rand() * VIEW_W,
+        rand() * VIEW_H,
+        11 + rand() * 9,
+        CANDY_COLORS[Math.floor(rand() * CANDY_COLORS.length)],
+        rand() * TAU,
+        0.5,
+      );
+    }
 
-    // Arena grid.
-    b.strokeStyle = rgba(world.grid, 0.085);
-    b.lineWidth = 1;
+    // Dotted candy grid.
+    b.fillStyle = 'rgba(255,255,255,.42)';
     for (let x = 0; x <= VIEW_W; x += CELL) {
-      b.beginPath();
-      b.moveTo(x + 0.5, 0);
-      b.lineTo(x + 0.5, VIEW_H);
-      b.stroke();
-    }
-    for (let y = 0; y <= VIEW_H; y += CELL) {
-      b.beginPath();
-      b.moveTo(0, y + 0.5);
-      b.lineTo(VIEW_W, y + 0.5);
-      b.stroke();
+      for (let y = 0; y <= VIEW_H; y += CELL) {
+        b.beginPath();
+        b.arc(x, y, 2.2, 0, TAU);
+        b.fill();
+      }
     }
 
-    // Arena floor plate + neon rim.
+    // Frosted arena tray with a thick icing rim.
     b.save();
-    rr(b, 8, 8, VIEW_W - 16, VIEW_H - 16, 24);
-    b.fillStyle = 'rgba(255,255,255,.018)';
+    rr(b, 8, 8, VIEW_W - 16, VIEW_H - 16, 30);
+    b.fillStyle = 'rgba(255,255,255,.15)';
     b.fill();
-    b.shadowColor = rgba(world.accent, 0.55);
+    b.shadowColor = 'rgba(120,40,80,.22)';
     b.shadowBlur = 16;
-    b.strokeStyle = rgba(world.accent, 0.42);
-    b.lineWidth = 2;
+    b.shadowOffsetY = 6;
+    b.strokeStyle = '#fffdf8';
+    b.lineWidth = 6;
+    b.stroke();
+    b.shadowColor = 'transparent';
+    b.strokeStyle = rgba(world.accent, 0.55);
+    b.lineWidth = 2.5;
+    rr(b, 15, 15, VIEW_W - 30, VIEW_H - 30, 24);
     b.stroke();
     b.restore();
 
-    // Corner brackets.
-    b.strokeStyle = rgba(world.accent, 0.8);
-    b.lineWidth = 3;
-    b.lineCap = 'round';
-    const corners: Array<[number, number, number, number]> = [
-      [24, 24, 1, 1],
-      [VIEW_W - 24, 24, -1, 1],
-      [24, VIEW_H - 24, 1, -1],
-      [VIEW_W - 24, VIEW_H - 24, -1, -1],
+    // Gumdrop corners.
+    const cornerColors = [world.accent, '#ffc93c', '#46d989', '#a56bff'];
+    const corners: Array<[number, number]> = [
+      [26, 26],
+      [VIEW_W - 26, 26],
+      [26, VIEW_H - 26],
+      [VIEW_W - 26, VIEW_H - 26],
     ];
-    for (const [x, y, sx, sy] of corners) {
+    corners.forEach(([x, y], i) => {
+      b.fillStyle = cornerColors[i];
       b.beginPath();
-      b.moveTo(x + 24 * sx, y);
-      b.lineTo(x, y);
-      b.lineTo(x, y + 24 * sy);
-      b.stroke();
-    }
+      b.arc(x, y, 9, 0, TAU);
+      b.fill();
+      b.fillStyle = 'rgba(255,255,255,.65)';
+      b.beginPath();
+      b.arc(x - 3, y - 3, 3, 0, TAU);
+      b.fill();
+    });
 
     this.bgCache.set(worldIndex, c);
     return c;
@@ -326,77 +423,90 @@ export class Renderer2D {
     const base = steel ? world.steel : world.brick;
     const light = steel ? world.steelLight : world.brickLight;
 
-    // Soft drop shadow.
-    g.fillStyle = 'rgba(0,0,0,.35)';
-    rr(g, 10, 13, 52, 52, 12);
+    // Soft frosting drop shadow.
+    g.fillStyle = 'rgba(90,32,64,.26)';
+    rr(g, 9, 13, 54, 54, 16);
     g.fill();
-
-    // Neon body with outer glow.
-    g.save();
-    g.shadowColor = rgba(base, steel ? 0.55 : 0.7);
-    g.shadowBlur = 12;
-    const grad = g.createLinearGradient(0, 9, 0, 63);
-    grad.addColorStop(0, shade(base, 0.28));
-    grad.addColorStop(0.45, base);
-    grad.addColorStop(1, shade(base, -0.22));
-    rr(g, 9, 9, 54, 54, 12);
-    g.fillStyle = grad;
-    g.fill();
-    g.restore();
-
-    // Glassy top edge.
-    rr(g, 11, 10, 50, 50, 11);
-    g.strokeStyle = rgba('#ffffff', 0.5);
-    g.lineWidth = 2;
-    g.stroke();
-    rr(g, 15, 15, 42, 42, 8);
-    g.strokeStyle = rgba('#ffffff', 0.2);
-    g.lineWidth = 1.5;
-    g.stroke();
 
     if (steel) {
-      // Cross brace + bolts for indestructible blocks.
-      g.strokeStyle = rgba(light, 0.7);
-      g.lineWidth = 3;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(20, 21);
-      g.lineTo(52, 51);
-      g.moveTo(52, 21);
-      g.lineTo(20, 51);
-      g.stroke();
-      g.fillStyle = rgba('#ffffff', 0.85);
-      for (const [x, y] of [
-        [17, 17],
-        [55, 17],
-        [17, 55],
-        [55, 55],
-      ]) {
-        g.beginPath();
-        g.arc(x, y, 2.4, 0, TAU);
-        g.fill();
-      }
-    } else {
-      // Glossy highlight + corner studs for breakable neon blocks.
-      g.fillStyle = rgba('#ffffff', 0.28);
-      rr(g, 17, 15, 30, 6, 3);
+      // Indestructible wafer block: rounded pastel candy with candy-cane stripes.
+      const grad = g.createLinearGradient(0, 8, 0, 64);
+      grad.addColorStop(0, shade(base, 0.38));
+      grad.addColorStop(0.5, base);
+      grad.addColorStop(1, shade(base, -0.22));
+      rr(g, 8, 8, 56, 56, 16);
+      g.fillStyle = grad;
       g.fill();
-      g.fillStyle = rgba(light, 0.85);
-      for (const [x, y] of [
-        [17, 17],
-        [55, 17],
-        [17, 55],
-        [55, 55],
-      ]) {
+      g.save();
+      rr(g, 8, 8, 56, 56, 16);
+      g.clip();
+      g.strokeStyle = 'rgba(255,255,255,.55)';
+      g.lineWidth = 7;
+      for (let i = -2; i < 8; i++) {
         g.beginPath();
-        g.arc(x, y, 2, 0, TAU);
+        g.moveTo(4 + i * 14, 66);
+        g.lineTo(26 + i * 14, 6);
+        g.stroke();
+      }
+      g.restore();
+      rr(g, 8, 8, 56, 56, 16);
+      g.strokeStyle = shade(base, -0.42);
+      g.lineWidth = 2.5;
+      g.stroke();
+      rr(g, 12, 10, 48, 14, 7);
+      g.fillStyle = 'rgba(255,255,255,.4)';
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,.9)';
+      g.beginPath();
+      g.arc(48, 20, 3.2, 0, TAU);
+      g.fill();
+    } else {
+      // Breakable gummy/jelly block with a glossy sugar shine.
+      const grad = g.createLinearGradient(0, 8, 0, 64);
+      grad.addColorStop(0, shade(base, 0.5));
+      grad.addColorStop(0.4, base);
+      grad.addColorStop(1, shade(base, -0.16));
+      rr(g, 8, 8, 56, 56, 15);
+      g.fillStyle = grad;
+      g.fill();
+      g.strokeStyle = shade(base, -0.45);
+      g.lineWidth = 2.5;
+      g.stroke();
+      // Soft inner glow at the base, like translucent jelly.
+      g.save();
+      rr(g, 8, 8, 56, 56, 15);
+      g.clip();
+      const inner = g.createRadialGradient(30, 54, 2, 30, 54, 36);
+      inner.addColorStop(0, rgba(light, 0.7));
+      inner.addColorStop(1, rgba(light, 0));
+      g.fillStyle = inner;
+      g.fillRect(8, 20, 56, 44);
+      g.restore();
+      // Glossy highlight pill.
+      g.fillStyle = 'rgba(255,255,255,.48)';
+      rr(g, 16, 13, 34, 9, 4.5);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      g.beginPath();
+      g.arc(18, 18, 2.4, 0, TAU);
+      g.fill();
+      // Sugar sparkles.
+      for (const [x, y, r] of [
+        [48, 22, 2.4],
+        [54, 38, 1.8],
+        [38, 52, 2],
+      ] as Array<[number, number, number]>) {
+        g.fillStyle = rgba('#ffffff', 0.55);
+        g.beginPath();
+        g.arc(x, y, r, 0, TAU);
         g.fill();
       }
-      g.strokeStyle = rgba('#ffffff', 0.16);
-      g.lineWidth = 2;
+      // Tiny drizzle swirl for extra candy texture.
+      g.strokeStyle = rgba('#ffffff', 0.32);
+      g.lineWidth = 2.2;
       g.beginPath();
-      g.moveTo(21, 35);
-      g.lineTo(51, 35);
+      g.moveTo(20, 36);
+      g.quadraticCurveTo(30, 30, 40, 36);
       g.stroke();
     }
 
@@ -415,18 +525,18 @@ export class Renderer2D {
     switch (e.type) {
       case 'shoot':
         if (e.team === 'player') {
-          this.spawnSparks(e.x, e.y, '#c9f8ff', 4, 40, 160, 0.18, 3);
-          this.spawnRing(e.x, e.y, '#35e0ff', 4, 46, 0.14, 2);
+          this.spawnSparks(e.x, e.y, '#fff1f7', 4, 40, 160, 0.18, 3);
+          this.spawnRing(e.x, e.y, '#2fd0e3', 4, 46, 0.14, 2);
           this.tankPop.set(sim.player.id, 1);
         } else {
-          const color = e.kind === 'boss' ? '#cf8bff' : '#ff5ca8';
+          const color = e.kind === 'boss' ? '#b388ff' : '#ff8a4c';
           this.spawnRing(e.x, e.y, color, 4, 34, 0.16, 2);
           this.spawnSparks(e.x, e.y, color, 2, 30, 100, 0.14, 2.5);
         }
         break;
       case 'bulletImpact':
-        this.spawnSparks(e.x, e.y, '#e3f4ff', 4, 50, 170, 0.24, 3);
-        this.spawnRing(e.x, e.y, '#cfe8ff', 2, 18, 0.18, 2);
+        this.spawnSparks(e.x, e.y, '#fff7ea', 4, 50, 170, 0.24, 3);
+        this.spawnRing(e.x, e.y, '#ffe4f2', 2, 18, 0.18, 2);
         break;
       case 'brickDestroyed': {
         this.spawnSparks(e.x, e.y, world.brick, 15, 60, 280, 0.5, 4.5);
@@ -436,7 +546,7 @@ export class Renderer2D {
         break;
       }
       case 'tankHit': {
-        const color = e.shielded ? '#8dffb0' : TANK_COLORS[e.kind];
+        const color = e.shielded ? '#46d989' : TANK_COLORS[e.kind];
         const struck = sim.tanks.find((t) => t.alive && Math.hypot(t.x - e.x, t.y - e.y) < 40);
         if (struck) this.tankPop.set(struck.id, Math.max(this.tankPop.get(struck.id) ?? 0, 0.85));
         this.spawnSparks(e.x, e.y, color, e.shielded ? 4 : 9, 60, 230, 0.3, 3.5);
@@ -446,11 +556,11 @@ export class Renderer2D {
       case 'tankDestroyed': {
         const color = TANK_COLORS[e.kind];
         if (e.team === 'player') {
-          this.spawnSparks(e.x, e.y, '#35e0ff', 28, 80, 380, 0.75, 5);
-          this.spawnSparks(e.x, e.y, '#ffffff', 14, 60, 260, 0.55, 4);
-          this.spawnRing(e.x, e.y, '#35e0ff', 14, 150, 0.55, 6);
+          this.spawnSparks(e.x, e.y, '#ff8fc0', 28, 80, 380, 0.75, 5);
+          this.spawnSparks(e.x, e.y, '#fff7ea', 14, 60, 260, 0.55, 4);
+          this.spawnRing(e.x, e.y, '#ff5fa2', 14, 150, 0.55, 6);
           this.spawnRing(e.x, e.y, '#ffffff', 8, 90, 0.35, 3);
-          this.spawnSmoke(e.x, e.y, '#9bd7ff', 10);
+          this.spawnSmoke(e.x, e.y, '#ffd6e8', 10);
           this.flash = Math.max(this.flash, 0.3);
           this.shake = 1;
           break;
@@ -462,7 +572,7 @@ export class Renderer2D {
         this.spawnRing(e.x, e.y, color, 10, boss ? 240 : 86, boss ? 0.6 : 0.34, boss ? 7 : 4);
         if (boss) {
           this.spawnRing(e.x, e.y, '#ffffff', 6, 170, 0.45, 4);
-          this.spawnRing(e.x, e.y, '#ffe6a8', 4, 110, 0.7, 5);
+          this.spawnRing(e.x, e.y, '#ffd45c', 4, 110, 0.7, 5);
         }
         this.spawnSmoke(e.x, e.y, color, boss ? 14 : 6);
         this.flash = Math.max(this.flash, boss ? 0.46 : 0);
@@ -471,19 +581,19 @@ export class Renderer2D {
           `+${e.points}`,
           e.x,
           e.y - 20,
-          e.mult > 1 ? '#ffe066' : '#ffffff',
+          e.mult > 1 ? '#ffe066' : '#fff7ea',
           e.mult > 1 ? 25 : 20,
           0.95,
         );
-        if (boss) this.addText('BOSS DOWN!', e.x, e.y - 58, '#ffe6a8', 34, 1.6);
+        if (boss) this.addText('BOSS DOWN!', e.x, e.y - 58, '#ffd45c', 34, 1.6);
         break;
       }
       case 'playerHurt':
-        this.spawnSparks(e.x, e.y, '#ff6b9d', 16, 70, 260, 0.45, 4);
-        this.spawnRing(e.x, e.y, '#ff5c7a', 14, 80, 0.3, 4);
+        this.spawnSparks(e.x, e.y, '#ff4f8a', 16, 70, 260, 0.45, 4);
+        this.spawnRing(e.x, e.y, '#ff4f7d', 14, 80, 0.3, 4);
         this.hurt = 1;
         this.flash = Math.max(this.flash, 0.16);
-        this.addText('-1', e.x, e.y - 32, '#ff6b9d', 26, 0.8);
+        this.addText('-1', e.x, e.y - 32, '#ff4f8a', 26, 0.8);
         break;
       case 'pickup': {
         const info = POWER_INFO[e.kind];
@@ -501,9 +611,9 @@ export class Renderer2D {
       case 'bomb': {
         this.flash = Math.max(this.flash, 0.68);
         this.shake = 1;
-        this.spawnRing(e.x, e.y, '#f0d6ff', 18, 470, 0.55, 9);
-        this.spawnRing(e.x, e.y, '#c77dff', 10, 330, 0.7, 6);
-        this.spawnSparks(e.x, e.y, '#dcb3ff', 30, 120, 520, 0.8, 5);
+        this.spawnRing(e.x, e.y, '#f3e4ff', 18, 470, 0.55, 9);
+        this.spawnRing(e.x, e.y, '#a56bff', 10, 330, 0.7, 6);
+        this.spawnSparks(e.x, e.y, '#cdb4ff', 30, 120, 520, 0.8, 5);
         break;
       }
       case 'mineDropped':
@@ -518,21 +628,21 @@ export class Renderer2D {
         break;
       case 'bulletClash':
         this.spawnSparks(e.x, e.y, '#ffffff', 4, 50, 160, 0.22, 3);
-        this.spawnRing(e.x, e.y, '#bfefff', 2, 20, 0.16, 2);
+        this.spawnRing(e.x, e.y, '#fff0f8', 2, 20, 0.16, 2);
         break;
       case 'combo':
-        this.spawnStars(sim.player.x, sim.player.y - 10, '#ffe066', 4);
+        this.spawnStars(sim.player.x, sim.player.y - 10, '#ffb703', 4);
         if (e.combo >= 2) {
           const label = `COMBO ×${Number.isInteger(e.mult) ? e.mult : e.mult.toFixed(1)}`;
-          this.addText(label, sim.player.x, sim.player.y - 42, '#ffe066', 22, 0.7);
+          this.addText(label, sim.player.x, sim.player.y - 42, '#ffb703', 22, 0.7);
         }
         break;
       case 'bossEnraged':
-        this.spawnRing(e.x, e.y, '#e0a8ff', 36, 230, 0.55, 6);
-        this.spawnSparks(e.x, e.y, '#f1c9ff', 22, 90, 340, 0.6, 4);
+        this.spawnRing(e.x, e.y, '#c9a6ff', 36, 230, 0.55, 6);
+        this.spawnSparks(e.x, e.y, '#e3d0ff', 22, 90, 340, 0.6, 4);
         this.flash = Math.max(this.flash, 0.28);
         this.shake = Math.min(1, this.shake + 0.7);
-        this.addText('ENRAGED!', e.x, e.y - 46, '#ffb0ff', 26, 1.2);
+        this.addText('SUGAR RUSH!', e.x, e.y - 46, '#c9a6ff', 26, 1.2);
         break;
       case 'enemySpawn': {
         this.portals.push({ x: e.x, y: e.y, kind: e.kind, t: e.duration, duration: Math.max(0.1, e.duration) });
@@ -548,8 +658,8 @@ export class Renderer2D {
       case 'waveClear': {
         if (e.final) break;
         const p = sim.player;
-        this.spawnRing(p.x, p.y, '#8dffb0', 10, 110, 0.45, 4);
-        this.spawnStars(p.x, p.y - 8, '#ffe066', 8);
+        this.spawnRing(p.x, p.y, '#46d989', 10, 110, 0.45, 4);
+        this.spawnStars(p.x, p.y - 8, '#ffb703', 8);
         break;
       }
       case 'waveStart':
@@ -686,7 +796,7 @@ export class Renderer2D {
   }
 
   private spawnConfetti(): void {
-    const colors = ['#35e0ff', '#ff4fa3', '#ffd23f', '#6cff8f', '#c77dff', '#ffffff'];
+    const colors = [...CANDY_COLORS, '#ffffff'];
     const count = this.reducedMotion ? 20 : 120;
     for (let i = 0; i < count; i++) {
       const l = 1.6 + Math.random() * 1.2;
@@ -769,10 +879,13 @@ export class Renderer2D {
       const radius = 16 + progress * 16;
       ctx.save();
       ctx.translate(portal.x, portal.y);
-      ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(ctx, 0, 0, 46, color, 0.3 + progress * 0.35);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = rgba(color, 0.55 + progress * 0.4);
+      this.drawGlow(ctx, 0, 0, 44, color, 0.28 + progress * 0.3);
+      ctx.strokeStyle = '#fffdf8';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * pulse, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(color, 0.65 + progress * 0.35);
       ctx.lineWidth = 2.5;
       ctx.setLineDash([7, 7]);
       ctx.lineDashOffset = -this.time * 60;
@@ -786,8 +899,8 @@ export class Renderer2D {
       ctx.arc(0, 0, radius + 5, -Math.PI / 2, -Math.PI / 2 + progress * TAU);
       ctx.stroke();
       // Downward chevrons mark the drop point.
-      ctx.strokeStyle = rgba('#ffffff', 0.75 * pulse);
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = rgba(BERRY, 0.78 * pulse);
+      ctx.lineWidth = 3;
       for (let i = 0; i < 2; i++) {
         const y = -8 + i * 8 + (this.time * 26) % 8;
         ctx.beginPath();
@@ -812,7 +925,7 @@ export class Renderer2D {
         const dy = DY[t.moveDir];
         const rx = t.x - dx * (t.radius - 2) + (Math.random() - 0.5) * 10;
         const ry = t.y - dy * (t.radius - 2) + (Math.random() - 0.5) * 10;
-        const color = isPlayer ? '#7ee8ff' : TANK_COLORS[t.kind];
+        const color = isPlayer ? '#ff9ed0' : TANK_COLORS[t.kind];
         const l = 0.26 + Math.random() * 0.16;
         this.push({
           kind: 'smoke',
@@ -880,13 +993,20 @@ export class Renderer2D {
       const d = Math.hypot(dx, dy);
       if (me0.alive && d > 46 && d < 112) {
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
         const color = POWER_INFO[item.kind].color;
         for (let i = 1; i <= 3; i++) {
           const k = (this.time * 1.5 + i / 3 + item.id * 0.13) % 1;
           const px = item.x + dx * (0.14 + k * 0.62);
           const py = item.y + bob + dy * (0.14 + k * 0.62);
-          this.drawGlow(ctx, px, py, 5 * (1 - k * 0.55), color, 0.55 * (1 - k * 0.5));
+          const radius = 4.2 * (1 - k * 0.55);
+          ctx.fillStyle = rgba(BERRY, 0.45 * (1 - k * 0.5));
+          ctx.beginPath();
+          ctx.arc(px, py, radius + 1.4, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = rgba(color, 0.85 * (1 - k * 0.45));
+          ctx.beginPath();
+          ctx.arc(px, py, radius, 0, TAU);
+          ctx.fill();
         }
         ctx.restore();
       }
@@ -896,29 +1016,35 @@ export class Renderer2D {
     // Mines.
     for (const m of sim.mines) {
       ctx.save();
-      ctx.fillStyle = 'rgba(255,138,61,.05)';
-      ctx.strokeStyle = 'rgba(255,138,61,.22)';
+      ctx.fillStyle = 'rgba(255,138,76,.1)';
+      ctx.strokeStyle = 'rgba(255,138,76,.35)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(m.x, m.y, 84, 0, TAU);
       ctx.fill();
       ctx.stroke();
-      ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(ctx, m.x, m.y, 30, '#ff8a3d', 0.55);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#160c22';
+      this.drawGlow(ctx, m.x, m.y, 30, '#ff8a4c', 0.5);
+      ctx.fillStyle = '#7a2f4f';
       ctx.beginPath();
-      ctx.arc(m.x, m.y, 11, 0, TAU);
+      ctx.arc(m.x, m.y, 12, 0, TAU);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,138,61,.85)';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = '#ff8a4c';
       ctx.beginPath();
-      ctx.arc(m.x, m.y, 15, -Math.PI / 2, -Math.PI / 2 + (m.timer / MINE_FUSE) * TAU);
+      ctx.arc(m.x, m.y, 9, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.beginPath();
+      ctx.arc(m.x - 3, m.y - 3, 3, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = '#ff8a4c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 15.5, -Math.PI / 2, -Math.PI / 2 + (m.timer / MINE_FUSE) * TAU);
       ctx.stroke();
       const blink = Math.floor(this.time * 10) % 2 === 0;
-      ctx.fillStyle = blink ? '#ffd23f' : '#ff8a3d';
+      ctx.fillStyle = blink ? '#fff7ea' : '#ff8a4c';
       ctx.beginPath();
-      ctx.arc(m.x, m.y, 4.5, 0, TAU);
+      ctx.arc(m.x, m.y, 2.6, 0, TAU);
       ctx.fill();
       ctx.restore();
     }
@@ -938,9 +1064,8 @@ export class Renderer2D {
         const fx = me.x + DX[me.dir as Dir] * 25;
         const fy = me.y + DY[me.dir as Dir] * 25;
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        this.drawGlow(ctx, fx, fy, 18 + flash * 16, '#bff6ff', 0.55 * flash);
-        this.drawGlow(ctx, fx, fy, 8, '#ffffff', 0.8 * flash);
+        this.drawGlow(ctx, fx, fy, 16 + flash * 16, '#ff8fc0', 0.6 * flash);
+        this.drawGlow(ctx, fx, fy, 7, '#ffffff', 0.95 * flash);
         ctx.restore();
       }
     }
@@ -951,29 +1076,43 @@ export class Renderer2D {
     }
     if (me.alive) this.drawTank(ctx, me, true);
 
-    // Bullets.
+    // Bullets: candy drops with a berry outline so they pop on the bright backdrop.
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
     for (const b of sim.bullets) {
       const speed = Math.hypot(b.vx, b.vy) || 1;
       const nx = b.vx / speed;
       const ny = b.vy / speed;
-      const len = speed * 0.045 + (b.boss ? 8 : 0);
+      const len = speed * 0.05 + (b.boss ? 9 : 0);
       const tailX = b.x - nx * len;
       const tailY = b.y - ny * len;
-      const tailGrad = ctx.createLinearGradient(tailX, tailY, b.x, b.y);
-      tailGrad.addColorStop(0, rgba(b.color, 0));
-      tailGrad.addColorStop(1, rgba(b.color, 0.85));
-      ctx.strokeStyle = tailGrad;
-      ctx.lineWidth = b.boss ? 6 : 4.5;
+      const radius = b.boss ? 6.2 : 4.6;
+      this.drawGlow(ctx, b.x, b.y, b.boss ? 22 : 16, b.color, 0.55);
+      ctx.strokeStyle = rgba(BERRY, 0.55);
+      ctx.lineWidth = (b.boss ? 7 : 5.2);
       ctx.beginPath();
       ctx.moveTo(tailX, tailY);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
-      this.drawGlow(ctx, b.x, b.y, b.boss ? 24 : 18, b.color, 0.85);
-      ctx.fillStyle = '#ffffff';
+      const tailGrad = ctx.createLinearGradient(tailX, tailY, b.x, b.y);
+      tailGrad.addColorStop(0, rgba(b.color, 0));
+      tailGrad.addColorStop(1, rgba(b.color, 0.95));
+      ctx.strokeStyle = tailGrad;
+      ctx.lineWidth = b.boss ? 4.2 : 3;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, b.boss ? 4 : 3.2, 0, TAU);
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.fillStyle = BERRY;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, radius + 1.6, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, radius, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.92)';
+      ctx.beginPath();
+      ctx.arc(b.x - radius * 0.28, b.y - radius * 0.28, radius * 0.42, 0, TAU);
       ctx.fill();
     }
     ctx.restore();
@@ -1009,12 +1148,11 @@ export class Renderer2D {
   private drawAttract(ctx: CanvasRenderingContext2D): void {
     ctx.drawImage(this.getBackground(0), 0, 0);
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const colors = ['#35e0ff', '#ff4fa3', '#ffd23f', '#c77dff'];
+    const colors = ['#ff9ed0', '#ffc93c', '#8ee9f2', '#c9b0ff'];
     for (let i = 0; i < 4; i++) {
       const x = 480 + Math.sin(this.time * 0.22 + i * 1.7) * 330;
       const y = 270 + Math.cos(this.time * 0.18 + i * 2.1) * 150;
-      this.drawGlow(ctx, x, y, 150 + i * 20, colors[i], 0.18);
+      drawLollipop(ctx, x, y, 54 + i * 9, colors[i], 0.35, this.time * 0.25 * (i % 2 === 0 ? 1 : -1) + i);
     }
     ctx.restore();
   }
@@ -1043,25 +1181,27 @@ export class Renderer2D {
       ctx.restore();
     }
 
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
     for (const p of this.particles) {
       const a = Math.max(0, p.life / p.maxLife);
       if (p.kind === 'spark') {
         const tail = 0.022;
-        ctx.strokeStyle = rgba(p.color, a * 0.75);
-        ctx.lineWidth = p.size * 0.8;
+        ctx.strokeStyle = rgba(p.color, a * 0.95);
+        ctx.lineWidth = p.size * 0.9;
         ctx.beginPath();
         ctx.moveTo(p.x - p.vx * tail, p.y - p.vy * tail);
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
-        this.drawGlow(ctx, p.x, p.y, p.size * 3.2, p.color, a * 0.7);
+        this.drawGlow(ctx, p.x, p.y, p.size * 2.8, p.color, a * 0.35);
+        ctx.fillStyle = rgba(BERRY, a * 0.35);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.68, 0, TAU);
+        ctx.fill();
         ctx.fillStyle = `rgba(255,255,255,${(a * 0.9).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 0.55, 0, TAU);
+        ctx.arc(p.x, p.y, p.size * 0.45, 0, TAU);
         ctx.fill();
       } else if (p.kind === 'ring') {
-        ctx.strokeStyle = rgba(p.color, a * 0.85);
+        ctx.strokeStyle = rgba(p.color, a * 0.9);
         ctx.lineWidth = Math.max(0.5, p.width * (0.4 + a * 0.6));
         ctx.beginPath();
         ctx.arc(p.x, p.y, Math.max(1, p.size), 0, TAU);
@@ -1071,6 +1211,8 @@ export class Renderer2D {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = rgba(p.color, a);
+        ctx.strokeStyle = rgba(BERRY, a * 0.55);
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         for (let i = 0; i < STAR_POINTS.length; i++) {
           const [px, py] = STAR_POINTS[i];
@@ -1079,11 +1221,10 @@ export class Renderer2D {
         }
         ctx.closePath();
         ctx.fill();
-        this.drawGlow(ctx, 0, 0, p.size * 2.4, p.color, a * 0.5);
+        ctx.stroke();
         ctx.restore();
       }
     }
-    ctx.restore();
   }
 
   private drawTexts(ctx: CanvasRenderingContext2D): void {
@@ -1099,9 +1240,9 @@ export class Renderer2D {
       ctx.translate(t.x, t.y);
       ctx.scale(pop, pop);
       ctx.globalAlpha = a;
-      ctx.font = `800 ${t.size}px Orbitron, "Arial Black", sans-serif`;
-      ctx.lineWidth = Math.max(4, t.size * 0.24);
-      ctx.strokeStyle = 'rgba(4,7,24,.88)';
+      ctx.font = `700 ${t.size}px Fredoka, "Arial Rounded MT Bold", "Arial Black", sans-serif`;
+      ctx.lineWidth = Math.max(5, t.size * 0.28);
+      ctx.strokeStyle = rgba(BERRY, 0.92);
       ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
       ctx.fillText(t.text, 0, 0);
@@ -1124,30 +1265,43 @@ export class Renderer2D {
     ctx.save();
     ctx.translate(x, y);
     if (blink) ctx.globalAlpha = 0.45;
-    ctx.globalCompositeOperation = 'lighter';
-    this.drawGlow(ctx, 0, 0, 46 * pulse, info.color, 0.55);
-    ctx.globalCompositeOperation = 'source-over';
+    this.drawGlow(ctx, 0, 0, 42 * pulse, info.color, 0.42);
     ctx.save();
     ctx.rotate(this.time * 1.2 + id);
-    ctx.strokeStyle = rgba(info.color, 0.75);
-    ctx.lineWidth = 2;
-    ctx.setLineDash([7, 7]);
+    ctx.strokeStyle = '#fffdf8';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 6]);
     ctx.beginPath();
     ctx.arc(0, 0, 24 * pulse, 0, TAU);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
-    ctx.fillStyle = '#09122e';
+    // Frosted candy medallion.
+    ctx.fillStyle = BERRY;
     ctx.beginPath();
-    ctx.arc(0, 0, 17 * pulse, 0, TAU);
+    ctx.arc(0, 1.5, 19 * pulse, 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = rgba('#ffffff', 0.35);
-    ctx.lineWidth = 1.5;
+    const coinGrad = ctx.createRadialGradient(-5, -6, 2, 0, 0, 19);
+    coinGrad.addColorStop(0, '#ffffff');
+    coinGrad.addColorStop(0.55, '#fff4e6');
+    coinGrad.addColorStop(1, '#ffd9ea');
+    ctx.fillStyle = coinGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18.5 * pulse, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = info.color;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18.5 * pulse, 0, TAU);
     ctx.stroke();
     ctx.scale(pulse, pulse);
     ctx.fillStyle = info.color;
     ctx.strokeStyle = info.color;
     this.drawPowerIcon(ctx, kind);
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath();
+    ctx.ellipse(-6, -9, 5, 2.6, -0.5, 0, TAU);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -1185,7 +1339,7 @@ export class Renderer2D {
       ctx.lineTo(-9, -7);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(4,10,30,.5)';
+      ctx.strokeStyle = 'rgba(255,255,255,.8)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, -6);
@@ -1219,7 +1373,7 @@ export class Renderer2D {
   private drawAimTelegraph(ctx: CanvasRenderingContext2D, t: Tank, sim: GameSim): void {
     const dx = DX[t.aimDir];
     const dy = DY[t.aimDir];
-    const color = t.kind === 'boss' ? '#ffb3ff' : '#ff6b9d';
+    const color = t.kind === 'boss' ? '#ffb3ff' : '#ff4f8a';
     const startX = t.x + dx * (t.radius + 6);
     const startY = t.y + dy * (t.radius + 6);
     let length = 0;
@@ -1239,23 +1393,29 @@ export class Renderer2D {
       length = d;
     }
     if (length <= 0) return;
-    const pulse = 0.35 + 0.25 * Math.sin(this.time * 22);
+    const pulse = 0.55 + 0.25 * Math.sin(this.time * 22);
     ctx.save();
-    ctx.strokeStyle = rgba(color, pulse);
-    ctx.lineWidth = t.kind === 'boss' ? 3.5 : 2.5;
+    ctx.strokeStyle = 'rgba(255,255,255,.6)';
+    ctx.lineWidth = t.kind === 'boss' ? 6 : 4.5;
     ctx.setLineDash([10, 9]);
     ctx.lineDashOffset = -this.time * 46;
     ctx.beginPath();
     ctx.moveTo(startX, startY);
     ctx.lineTo(startX + dx * length, startY + dy * length);
     ctx.stroke();
+    ctx.strokeStyle = rgba(color, pulse);
+    ctx.lineWidth = t.kind === 'boss' ? 3.2 : 2.4;
+    ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = rgba(color, 0.8);
+    ctx.fillStyle = BERRY;
     ctx.beginPath();
-    ctx.arc(startX + dx * length, startY + dy * length, t.kind === 'boss' ? 5 : 3.5, 0, TAU);
+    ctx.arc(startX + dx * length, startY + dy * length, (t.kind === 'boss' ? 6 : 4.4), 0, TAU);
     ctx.fill();
-    ctx.globalCompositeOperation = 'lighter';
-    this.drawGlow(ctx, startX, startY, 14 + pulse * 12, color, 0.7);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(startX + dx * length, startY + dy * length, t.kind === 'boss' ? 4.2 : 3, 0, TAU);
+    ctx.fill();
+    this.drawGlow(ctx, startX, startY, 14 + pulse * 12, color, 0.45);
     ctx.restore();
   }
 
@@ -1273,17 +1433,15 @@ export class Renderer2D {
 
     ctx.save();
     ctx.translate(t.x, t.y);
-    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    // Soft candy drop shadow.
+    ctx.fillStyle = 'rgba(90,32,64,.24)';
     ctx.beginPath();
-    ctx.ellipse(2, 6, r * 1.12, r * 0.92, 0, 0, TAU);
+    ctx.ellipse(2, 8, r * 1.14, r * 0.88, 0, 0, TAU);
     ctx.fill();
-
-    ctx.globalCompositeOperation = 'lighter';
-    this.drawGlow(ctx, 0, 0, r * 3.1, color, 0.32);
-    ctx.globalCompositeOperation = 'source-over';
+    this.drawGlow(ctx, 0, 0, r * 2.9, color, 0.24);
 
     if (isPlayer && t.invuln > 0 && t.shield <= 0 && Math.floor(this.time * 16) % 2 === 0) {
-      ctx.globalAlpha = 0.62;
+      ctx.globalAlpha = 0.6;
     }
 
     ctx.rotate(angle);
@@ -1294,18 +1452,18 @@ export class Renderer2D {
     const squashX = 1 - speedNorm * 0.02 + pop * 0.075;
     ctx.scale(scale * squashX, scale * squashY);
 
-    // Tracks.
+    // Licorice tracks with cream treads.
     for (const side of [-1, 1]) {
       const tx = side === -1 ? -23 : 10;
-      rr(ctx, tx, -22, 13, 44, 6);
-      ctx.fillStyle = '#0a1230';
+      rr(ctx, tx, -22, 13, 44, 7);
+      ctx.fillStyle = '#7b4564';
       ctx.fill();
-      ctx.strokeStyle = rgba(color, 0.6);
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = rgba(BERRY, 0.75);
+      ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.2)';
-      ctx.lineWidth = 1.5;
-      for (let y = -15; y <= 16; y += 8) {
+      ctx.strokeStyle = 'rgba(255,236,244,.65)';
+      ctx.lineWidth = 2.2;
+      for (let y = -15; y <= 16; y += 7.5) {
         ctx.beginPath();
         ctx.moveTo(tx + 3, y);
         ctx.lineTo(tx + 10, y);
@@ -1313,146 +1471,218 @@ export class Renderer2D {
       }
     }
 
-    // Hull.
-    const grad = ctx.createLinearGradient(-16, -20, 16, 20);
-    grad.addColorStop(0, shade(color, 0.35));
-    grad.addColorStop(0.45, color);
-    grad.addColorStop(1, shade(color, -0.32));
-    rr(ctx, -16, -19, 32, 38, 10);
+    // Frosted gummy hull.
+    const grad = ctx.createLinearGradient(-16, -22, 14, 22);
+    grad.addColorStop(0, shade(color, 0.58));
+    grad.addColorStop(0.42, color);
+    grad.addColorStop(1, shade(color, -0.18));
+    rr(ctx, -16, -19, 32, 38, 14);
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.5)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = rgba(BERRY, 0.7);
+    ctx.lineWidth = 2.2;
     ctx.stroke();
+    // Glossy sugar shine on the front-left.
+    ctx.fillStyle = 'rgba(255,255,255,.38)';
+    rr(ctx, -11, -16, 22, 10, 5.5);
+    ctx.fill();
 
-    // Friendly headlights at the front (-y).
-    ctx.fillStyle = 'rgba(255,255,255,.88)';
+    // Cute face: big jelly-bean eyes, glints, and rosy cheeks.
+    const eyeR = isPlayer ? 3.5 : 3.1;
+    for (const ex of [-6.6, 6.6]) {
+      ctx.fillStyle = BERRY;
+      ctx.beginPath();
+      ctx.arc(ex, -9.2, eyeR, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.beginPath();
+      ctx.arc(ex - 1.1, -10.3, eyeR * 0.38, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,120,160,.5)';
     ctx.beginPath();
-    ctx.arc(-8, -13, 2.6, 0, TAU);
-    ctx.arc(8, -13, 2.6, 0, TAU);
+    ctx.arc(-11.2, -4.4, 2.5, 0, TAU);
+    ctx.arc(11.2, -4.4, 2.5, 0, TAU);
     ctx.fill();
-
-    // Front bumper.
-    rr(ctx, -9, -21.5, 18, 4.5, 2);
-    ctx.fillStyle = shade(color, -0.45);
-    ctx.fill();
-
-    // Kind-specific hull markings.
-    if (isPlayer) {
-      ctx.strokeStyle = 'rgba(255,255,255,.85)';
-      ctx.lineWidth = 2;
+    if (!isPlayer) {
+      // Playful determined brows for the candy rivals.
+      ctx.strokeStyle = rgba(BERRY, 0.8);
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(-7, 12);
-      ctx.lineTo(0, 15.5);
-      ctx.lineTo(7, 12);
+      ctx.moveTo(-10.5, -14.2);
+      ctx.lineTo(-4.6, -12.6);
+      ctx.moveTo(10.5, -14.2);
+      ctx.lineTo(4.6, -12.6);
       ctx.stroke();
-    } else if (t.kind === 'heavy') {
-      ctx.fillStyle = 'rgba(10,20,50,.5)';
-      rr(ctx, -12, -5, 5, 18, 2);
-      ctx.fill();
-      rr(ctx, 7, -5, 5, 18, 2);
-      ctx.fill();
-    } else if (t.kind === 'bomber') {
-      ctx.fillStyle = '#1c0d20';
-      ctx.beginPath();
-      ctx.arc(0, 12, 4.5, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = '#ffd23f';
-      ctx.beginPath();
-      ctx.arc(0, 12, 2, 0, TAU);
-      ctx.fill();
-    } else if (t.kind === 'boss') {
-      ctx.strokeStyle = 'rgba(255,255,255,.75)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 1, 14, -2.3, -0.85);
-      ctx.stroke();
-      // Crown spikes at the rear.
-      ctx.fillStyle = '#ffe6a8';
-      for (const x of [-9, 0, 9]) {
-        ctx.beginPath();
-        ctx.moveTo(x - 3, 19);
-        ctx.lineTo(x, 24);
-        ctx.lineTo(x + 3, 19);
-        ctx.closePath();
-        ctx.fill();
-      }
     }
 
-    // Barrel.
-    rr(ctx, -3.5, -34, 7, 32, 3.5);
-    ctx.fillStyle = '#effaff';
+    // Front wafer bumper.
+    rr(ctx, -10, -21.5, 20, 5.5, 2.8);
+    ctx.fillStyle = '#fff4e6';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(10,20,50,.35)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(BERRY, 0.55);
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Turret base + cap.
-    ctx.fillStyle = '#0c1638';
-    ctx.beginPath();
-    ctx.arc(0, 1, 12.5, 0, TAU);
+    // Kind-specific candy markings.
+    if (isPlayer) {
+      // Sugar-sprinkle smile at the rear.
+      drawSprinkle(ctx, -4.5, 13, 7, '#ffffff', 0.5, 0.9);
+      drawSprinkle(ctx, 0, 14.5, 7, '#ff8fc0', 1.57, 0.9);
+      drawSprinkle(ctx, 4.5, 13, 7, '#ffffff', -0.5, 0.9);
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.beginPath();
+      ctx.arc(0, -1.5, 1.5, 0, TAU);
+      ctx.fill();
+    } else if (t.kind === 'heavy') {
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      rr(ctx, -13, 4, 5, 16, 2.5);
+      ctx.fill();
+      rr(ctx, 8, 4, 5, 16, 2.5);
+      ctx.fill();
+    } else if (t.kind === 'bomber') {
+      ctx.fillStyle = BERRY;
+      ctx.beginPath();
+      ctx.arc(0, 12.5, 5, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#ffc93c';
+      ctx.beginPath();
+      ctx.arc(0, 12.5, 3, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      ctx.beginPath();
+      ctx.arc(-1, 11.5, 1.1, 0, TAU);
+      ctx.fill();
+    } else if (t.kind === 'boss') {
+      // Frosting crown with a jelly gem.
+      ctx.fillStyle = '#ffd45c';
+      ctx.strokeStyle = rgba(BERRY, 0.75);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-11, 19);
+      ctx.lineTo(-12, 27);
+      ctx.lineTo(-5, 23);
+      ctx.lineTo(0, 28);
+      ctx.lineTo(5, 23);
+      ctx.lineTo(12, 27);
+      ctx.lineTo(11, 19);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ff5fa2';
+      ctx.beginPath();
+      ctx.arc(0, 22.5, 2.3, 0, TAU);
+      ctx.fill();
+    }
+
+    // Wafer-stick barrel with a candy tip.
+    rr(ctx, -3.8, -35, 7.6, 34, 4);
+    ctx.fillStyle = '#fff8ef';
     ctx.fill();
-    ctx.fillStyle = shade(color, -0.12);
-    rr(ctx, -5.5, -15, 11, 9, 3);
+    ctx.strokeStyle = rgba(BERRY, 0.65);
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    rr(ctx, -4.4, -35.5, 8.8, 6.5, 3.2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = rgba(BERRY, 0.65);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Swirled lollipop turret.
+    ctx.fillStyle = BERRY;
+    ctx.beginPath();
+    ctx.arc(0, 1, 13.2, 0, TAU);
     ctx.fill();
     const turretGrad = ctx.createRadialGradient(-3, -2, 1, 0, 1, 10.5);
     turretGrad.addColorStop(0, '#ffffff');
-    turretGrad.addColorStop(0.32, color);
-    turretGrad.addColorStop(1, shade(color, -0.25));
+    turretGrad.addColorStop(0.36, color);
+    turretGrad.addColorStop(1, shade(color, -0.3));
     ctx.fillStyle = turretGrad;
     ctx.beginPath();
-    ctx.arc(0, 1, 8.5, 0, TAU);
+    ctx.arc(0, 1, 11, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.7)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 1, 6.2, 0.4, 4.6);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath();
+    ctx.arc(-3.2, -2.6, 2.2, 0, TAU);
     ctx.fill();
 
     // Hit flash.
     if (t.hitFlash > 0) {
-      ctx.globalAlpha = Math.min(1, t.hitFlash / 0.14) * 0.8;
+      ctx.globalAlpha = Math.min(1, t.hitFlash / 0.14) * 0.85;
       ctx.fillStyle = '#ffffff';
-      rr(ctx, -16, -19, 32, 38, 10);
+      rr(ctx, -16, -19, 32, 38, 14);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(0, 1, 12.5, 0, TAU);
+      ctx.arc(0, 1, 13.2, 0, TAU);
       ctx.fill();
-      rr(ctx, -3.5, -34, 7, 32, 3.5);
+      rr(ctx, -3.8, -35, 7.6, 34, 4);
       ctx.fill();
     }
 
     ctx.restore();
 
-    // Shield bubble.
+    // Soap-bubble shield.
     if (t.shield > 0) {
       ctx.save();
       ctx.translate(t.x, t.y);
-      ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(ctx, 0, 0, r * 3.2, '#6cff8f', 0.38);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = 'rgba(140,255,175,.9)';
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([9, 6]);
+      this.drawGlow(ctx, 0, 0, r * 3.1, '#46d989', 0.3);
+      ctx.fillStyle = 'rgba(120,235,190,.16)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 11, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 11, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = '#46d989';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([9, 7]);
       ctx.lineDashOffset = -this.time * 32;
       ctx.beginPath();
       ctx.arc(0, 0, r + 11, 0, TAU);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5, -2.4, -1.3);
+      ctx.stroke();
       ctx.restore();
     }
 
-    // Power auras (subtle orbiting pips so buffs read in-world, not only in the HUD).
+    // Power auras (orbiting candy pips so buffs read in-world, not only in the HUD).
     if (isPlayer && (t.triple > 0 || t.rapid > 0)) {
       ctx.save();
       ctx.translate(t.x, t.y);
-      ctx.globalCompositeOperation = 'lighter';
       if (t.triple > 0) {
         for (let i = 0; i < 3; i++) {
           const a = this.time * 2.6 + (i / 3) * TAU;
           const px = Math.cos(a) * (r + 17);
           const py = Math.sin(a) * (r + 17);
-          this.drawGlow(ctx, px, py, 9, '#ffd23f', 0.9);
+          ctx.fillStyle = BERRY;
+          ctx.beginPath();
+          ctx.arc(px, py, 5, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#ffc93c';
+          ctx.beginPath();
+          ctx.arc(px, py, 3.6, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          ctx.beginPath();
+          ctx.arc(px - 1, py - 1.2, 1.2, 0, TAU);
+          ctx.fill();
         }
       }
       if (t.rapid > 0) {
-        ctx.strokeStyle = 'rgba(255,159,67,.75)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ff8a4c';
+        ctx.lineWidth = 2.6;
         ctx.setLineDash([5, 8]);
         ctx.lineDashOffset = this.time * 50;
         ctx.beginPath();
@@ -1463,26 +1693,28 @@ export class Renderer2D {
       ctx.restore();
     }
 
-    // Durability pips for multi-hit enemies (the boss uses the HUD bar).
+    // Sugar-pip durability for multi-hit enemies (the boss uses the HUD bar).
     if (!isPlayer && t.kind !== 'boss' && t.maxHp > 1) {
       const pipCount = t.maxHp;
-      const gap = 9;
+      const gap = 10;
       const startX = t.x - ((pipCount - 1) * gap) / 2;
       const y = t.y - r - 14;
       for (let i = 0; i < pipCount; i++) {
-        rr(ctx, startX + i * gap - 3.5, y - 2.5, 7, 5, 2.5);
-        ctx.fillStyle = i < t.hp ? rgba(color, 0.95) : 'rgba(5,10,30,.7)';
+        ctx.fillStyle = rgba(BERRY, 0.75);
+        ctx.beginPath();
+        ctx.arc(startX + i * gap, y, 4.2, 0, TAU);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,.45)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        ctx.fillStyle = i < t.hp ? color : '#fff4e6';
+        ctx.beginPath();
+        ctx.arc(startX + i * gap, y, 3, 0, TAU);
+        ctx.fill();
       }
     }
   }
 
   // --------------------------------------------------------------- banners
 
-  drawBanner(text: string, scale = 1, alpha = 1, color = '#8ff0ff', subtitle = ''): void {
+  drawBanner(text: string, scale = 1, alpha = 1, color = '#ff5fa2', subtitle = ''): void {
     const ctx = this.ctx;
     const sx = this.canvas.width / VIEW_W;
     const sy = this.canvas.height / VIEW_H;
@@ -1493,26 +1725,27 @@ export class Renderer2D {
     ctx.scale(scale, scale);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 96px Orbitron, "Arial Black", sans-serif';
+    ctx.font = '700 92px Fredoka, "Arial Rounded MT Bold", "Arial Black", sans-serif';
     ctx.lineJoin = 'round';
-    ctx.shadowColor = rgba('#35e0ff', 0.9);
-    ctx.shadowBlur = 28;
-    ctx.lineWidth = 14;
-    ctx.strokeStyle = 'rgba(4,8,28,.92)';
-    ctx.strokeText(text, 0, 0);
+    ctx.shadowColor = 'rgba(90,32,64,.35)';
     ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 8;
+    ctx.lineWidth = 16;
+    ctx.strokeStyle = rgba(BERRY, 0.95);
+    ctx.strokeText(text, 0, 0);
+    ctx.shadowOffsetY = 0;
     const grad = ctx.createLinearGradient(0, -48, 0, 48);
     grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.55, color);
-    grad.addColorStop(1, shade(color, -0.25));
+    grad.addColorStop(0.52, color);
+    grad.addColorStop(1, shade(color, -0.18));
     ctx.fillStyle = grad;
     ctx.fillText(text, 0, 0);
     if (subtitle) {
-      ctx.font = '700 24px Orbitron, "Arial Black", sans-serif';
-      ctx.lineWidth = 7;
-      ctx.strokeStyle = 'rgba(4,8,28,.92)';
+      ctx.font = '700 26px Fredoka, "Arial Rounded MT Bold", "Arial Black", sans-serif';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = rgba(BERRY, 0.95);
       ctx.strokeText(subtitle, 0, 72);
-      ctx.fillStyle = '#e8f7ff';
+      ctx.fillStyle = '#fff7ea';
       ctx.fillText(subtitle, 0, 72);
     }
     ctx.restore();

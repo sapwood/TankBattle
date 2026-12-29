@@ -3,19 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#070b24" />
+    <meta name="theme-color" content="#ffd6ea" />
     <meta
       name="description"
-      content="Tank Battle: Neon Arena — a friendly neon tank arcade adventure for kids and families. 12 multi-wave levels, bosses, power-ups, Endless Survival, and touch controls."
+      content="Tank Battle: Candy Kingdom — a bright, candy-coated tank arcade adventure for kids and families. 12 multi-wave levels, bosses, power-ups, Endless Survival, Daily Challenge, and touch controls."
     />
-    <meta property="og:title" content="Tank Battle: Neon Arena" />
-    <meta property="og:description" content="Roll out, power up, and light up the grid! A kid-friendly neon tank arcade adventure." />
+    <meta property="og:title" content="Tank Battle: Candy Kingdom" />
+    <meta property="og:description" content="Roll out, sugar up, and sprinkle the fun! A kid-friendly candy tank arcade adventure." />
     <meta property="og:type" content="website" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <title>Tank Battle: Neon Arena</title>
+    <title>Tank Battle: Candy Kingdom</title>
   </head>
   <body>
     <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -94,6 +94,10 @@
       <symbol id="i-crown" viewBox="0 0 24 24">
         <path d="M3 7.5 8 11l4-7 4 7 5-3.5-2 10.5H5L3 7.5zm4 12.5h10v2H7v-2z" />
       </symbol>
+      <symbol id="i-share" viewBox="0 0 24 24">
+        <path d="M12 2.5 7 7.5h3v7h4v-7h3L12 2.5z" />
+        <path d="M5 11v8.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11h-2v8H7v-8H5z" />
+      </symbol>
     </svg>
 
     <div id="app" data-state="menu">
@@ -104,8 +108,8 @@
           <div class="hud-level">
             <span class="world-dot" id="world-dot"></span>
             <div class="hud-level-text">
-              <span class="eyebrow" id="world-name">Cyan Courtyard</span>
-              <strong id="level-label">Level 1 · First Sparks</strong>
+              <span class="eyebrow" id="world-name">Strawberry Swirl</span>
+              <strong id="level-label">Level 1 · Sugar Spark</strong>
             </div>
           </div>
           <div class="hud-center">
@@ -132,7 +136,7 @@
 
         <div class="stage-wrap" id="stage-wrap">
           <div class="stage" id="stage">
-            <canvas id="game-canvas" width="960" height="540" role="img" aria-label="Neon tank arena playfield"></canvas>
+            <canvas id="game-canvas" width="960" height="540" role="img" aria-label="Candy tank arena playfield"></canvas>
             <div class="boss-bar" id="boss-bar" hidden>
               <div class="boss-bar-head">
                 <span class="boss-badge">BOSS</span>
@@ -172,12 +176,12 @@
         <section class="screen screen-menu" data-screen="menu" hidden aria-labelledby="game-title">
           <div class="menu-inner">
             <div class="brand">
-              <span class="brand-kicker">Kid-friendly neon arcade</span>
+              <span class="brand-kicker">Sweet &amp; friendly arcade</span>
               <h1 class="brand-title" id="game-title">
                 <span>Tank Battle</span>
-                <strong>Neon Arena</strong>
+                <strong>Candy Kingdom</strong>
               </h1>
-              <p class="brand-tagline">Roll out, power up, and light up the grid!</p>
+              <p class="brand-tagline">Roll out, sugar up, and sprinkle the fun!</p>
             </div>
 
             <div class="menu-card">
@@ -232,7 +236,7 @@
               </div>
             </div>
 
-            <p class="menu-footnote">No downloads. No accounts. Just tanks. <span>·</span> Plays offline too!</p>
+            <p class="menu-footnote">No downloads. No accounts. Just sweet tank battles. <span>·</span> Plays offline too!</p>
           </div>
         </section>
 
@@ -298,7 +302,7 @@
                   </li>
                   <li>
                     <span class="pdot pdot-shield">S</span>
-                    <div><strong>Shield</strong><small>Blocks every hit for 8 seconds.</small></div>
+                    <div><strong>Bubble Shield</strong><small>Blocks every hit for 8 seconds.</small></div>
                   </li>
                   <li>
                     <span class="pdot pdot-bomb">B</span>
@@ -325,10 +329,10 @@
                 <span class="howto-badge badge-violet">4</span>
                 <h3>Know Your Foes</h3>
                 <ul class="foe-list">
-                  <li><span class="foe-dot" style="--fc: #ffd23f"></span><div><strong>Scout</strong><small>Fast and zippy. One hit pops it.</small></div></li>
-                  <li><span class="foe-dot" style="--fc: #5ee06a"></span><div><strong>Brute</strong><small>Slow with 3 pips of armor.</small></div></li>
-                  <li><span class="foe-dot" style="--fc: #ff8a3d"></span><div><strong>Bomber</strong><small>Drops mines — watch the orange ring!</small></div></li>
-                  <li><span class="foe-dot foe-boss" style="--fc: #c77dff"></span><div><strong>Boss</strong><small>Every third arena. Dodge the triple shots!</small></div></li>
+                  <li><span class="foe-dot" style="--fc: #ffbd1f"></span><div><strong>Scout</strong><small>Fast and zippy. One hit pops it.</small></div></li>
+                  <li><span class="foe-dot" style="--fc: #4fd16b"></span><div><strong>Brute</strong><small>Slow with 3 pips of armor.</small></div></li>
+                  <li><span class="foe-dot" style="--fc: #ff8a4c"></span><div><strong>Bomber</strong><small>Drops mines — watch the orange ring!</small></div></li>
+                  <li><span class="foe-dot foe-boss" style="--fc: #a56bff"></span><div><strong>Boss</strong><small>Every third arena. Dodge the triple shots!</small></div></li>
                 </ul>
                 <p class="howto-tip">Enemies teleport in through glowing portals between waves. Grab the supply drop after each wave, chase your best in Endless Survival, and keep your streak alive in the Daily Challenge!</p>
               </article>
@@ -352,11 +356,11 @@
 
             <div class="setting-list">
               <label class="setting-row">
-                <span class="setting-text"><strong>Music</strong><small>Bouncy synth soundtrack</small></span>
+                <span class="setting-text"><strong>Music</strong><small>Happy candy-pop soundtrack</small></span>
                 <span class="switch"><input type="checkbox" id="set-music" /><i></i></span>
               </label>
               <label class="setting-row">
-                <span class="setting-text"><strong>Sound effects</strong><small>Shots, pickups, and explosions</small></span>
+                <span class="setting-text"><strong>Sound effects</strong><small>Bubbly pops, chimes, and booms</small></span>
                 <span class="switch"><input type="checkbox" id="set-sfx" /><i></i></span>
               </label>
               <label class="setting-row setting-slider">
@@ -391,7 +395,7 @@
           <div class="modal-card">
             <span class="modal-kicker">Take a breather</span>
             <h2 id="pause-title">Paused</h2>
-            <p class="modal-sub" id="pause-sub">Level 1 · First Sparks</p>
+            <p class="modal-sub" id="pause-sub">Level 1 · Sugar Spark</p>
             <div class="stack">
               <button type="button" class="btn btn-primary" id="btn-resume">
                 <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>Resume
@@ -420,6 +424,10 @@
             <p class="result-msg" id="result-message"></p>
             <div class="result-stats" id="result-stats"></div>
             <p class="result-bonus" id="result-bonus"></p>
+            <button type="button" class="btn btn-secondary btn-small btn-share" id="btn-result-share">
+              <svg class="icon" aria-hidden="true"><use href="#i-share" /></svg>
+              <span id="share-label">Share result</span>
+            </button>
             <div class="stack">
               <button type="button" class="btn btn-primary" id="btn-result-primary">Next Level</button>
               <div class="menu-row">

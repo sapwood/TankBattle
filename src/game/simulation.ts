@@ -212,7 +212,7 @@ export class GameSim {
   }
 
   get bossName(): string {
-    return this.mode !== 'campaign' ? 'ARENA WARDEN' : (this.level.bossName ?? 'BOSS');
+    return this.mode !== 'campaign' ? 'CANDY WARDEN' : (this.level.bossName ?? 'BOSS');
   }
 
   get buffs() {
@@ -729,7 +729,7 @@ export class GameSim {
         vy: Math.sin(angle) * BULLET_SPEED,
         team: 'player',
         radius: 5,
-        color: '#35e0ff',
+        color: '#ff4f9a',
         boss: false,
         alive: true,
       });
@@ -941,7 +941,7 @@ export class GameSim {
           vy: Math.sin(angle) * speed,
           team: 'enemy',
           radius: 6,
-          color: '#cf8bff',
+          color: '#8b5cf6',
           boss: true,
           alive: true,
         });
@@ -956,7 +956,7 @@ export class GameSim {
         vy: Math.sin(dirAngle(t.aimDir)) * speed,
         team: 'enemy',
         radius: 5.5,
-        color: '#ff5ca8',
+        color: '#ff7a3d',
         boss: false,
         alive: true,
       });
