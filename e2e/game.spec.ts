@@ -4,6 +4,28 @@ async function snapshot(page: Page) {
   return page.evaluate(() => (window as unknown as { __TANK_DEBUG__: { snapshot(): Record<string, unknown> } }).__TANK_DEBUG__.snapshot());
 }
 
+interface WebglDiagnostics {
+  renderer: string;
+  calls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  dpr: number;
+  contextLost: boolean;
+  lowPower: boolean;
+}
+
+async function webglDiagnostics(page: Page): Promise<WebglDiagnostics> {
+  return page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __TANK_DEBUG__: { webgl(): WebglDiagnostics };
+        }
+      ).__TANK_DEBUG__.webgl(),
+  );
+}
+
 async function skipCountdown(page: Page): Promise<void> {
   await page.evaluate(() =>
     (window as unknown as { __TANK_DEBUG__: { skipCountdown(): void } }).__TANK_DEBUG__.skipCountdown(),
@@ -300,6 +322,136 @@ test.describe('Tank Battle: Neon Arena', () => {
     await expect(page.locator('#app')).toHaveAttribute('data-state', 'playing');
     await expect(page.locator('.screen[data-screen="menu"]')).toBeHidden();
     await context.setOffline(false);
+  });
+
+  test('3d desktop: Three.js renders the arena and recovers from WebGL context loss', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Desktop 3D test');
+    const errors = await collectErrors(page);
+
+    await page.goto('/?debug=1');
+    await expect(page.locator('.screen[data-screen="menu"]')).toBeVisible();
+    await page.locator('#btn-play').click();
+    await skipCountdown(page);
+    await page.waitForTimeout(350);
+
+    const diag = await webglDiagnostics(page);
+    expect(diag.renderer).toBe('three');
+    expect(diag.contextLost).toBe(false);
+    expect(diag.calls).toBeGreaterThan(15);
+    expect(diag.triangles).toBeGreaterThan(500);
+    expect(diag.dpr).toBeLessThanOrEqual(2);
+    await expect(page.locator('.webgl-overlay')).toBeHidden();
+    await expect(page.locator('#game-canvas')).toBeVisible();
+    await expect(page.locator('.fx-layer')).toBeAttached();
+    await expect(page.locator('.three-banner')).toBeAttached();
+
+    // Real context loss/restore through the browser extension.
+    await page.evaluate(() => {
+      const canvas = document.querySelector('#game-canvas') as HTMLCanvasElement;
+      const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as WebGL2RenderingContext | null;
+      const ext = gl?.getExtension('WEBGL_lose_context');
+      (window as unknown as { __loseCtxExt?: { restoreContext(): void } }).__loseCtxExt = ext ?? undefined;
+      ext?.loseContext();
+    });
+    await expect(page.locator('.webgl-overlay')).toBeVisible();
+    expect((await webglDiagnostics(page)).contextLost).toBe(true);
+    await page.waitForTimeout(300);
+
+    await page.evaluate(() => {
+      (window as unknown as { __loseCtxExt?: { restoreContext(): void } }).__loseCtxExt?.restoreContext();
+    });
+    await expect(page.locator('.webgl-overlay')).toBeHidden({ timeout: 6000 });
+    await page.waitForTimeout(300);
+    const recovered = await webglDiagnostics(page);
+    expect(recovered.contextLost).toBe(false);
+    expect(recovered.calls).toBeGreaterThan(10);
+
+    // Movement still works after the rebuild.
+    const before = await snapshot(page);
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(280);
+    await page.keyboard.up('ArrowRight');
+    const after = await snapshot(page);
+    expect(after.playerX as number).toBeGreaterThan((before.playerX as number) + 20);
+
+    const relevantErrors = errors.filter((line) => !/WebGL context/i.test(line));
+    expect(relevantErrors).toEqual([]);
+  });
+
+  test('3d mobile: touch controls drive the 3D game with a lightweight WebGL profile', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'Mobile 3D test');
+    const errors = await collectErrors(page);
+
+    await page.goto('/?debug=1');
+    await page.locator('#btn-play').click();
+    await skipCountdown(page);
+    await page.waitForTimeout(350);
+
+    const diag = await webglDiagnostics(page);
+    expect(diag.renderer).toBe('three');
+    expect(diag.contextLost).toBe(false);
+    expect(diag.calls).toBeGreaterThan(10);
+    expect(diag.triangles).toBeGreaterThan(400);
+    expect(diag.lowPower).toBe(true);
+    expect(diag.dpr).toBeLessThanOrEqual(1.5);
+
+    const joy = (await page.locator('#joystick').boundingBox())!;
+    const fire = (await page.locator('#fire-btn').boundingBox())!;
+    const before = await snapshot(page);
+    const jx = joy.x + joy.width / 2;
+    const jy = joy.y + joy.height / 2;
+    await page.locator('#joystick').dispatchEvent('pointerdown', {
+      pointerId: 31,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: jx + joy.width * 0.36,
+      clientY: jy,
+      button: 0,
+      buttons: 1,
+    });
+    await page.waitForTimeout(300);
+    await page.locator('#joystick').dispatchEvent('pointerup', {
+      pointerId: 31,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: jx,
+      clientY: jy,
+      button: 0,
+      buttons: 0,
+    });
+    const moved = await snapshot(page);
+    expect(moved.playerX as number).toBeGreaterThan((before.playerX as number) + 20);
+
+    const fx = fire.x + fire.width / 2;
+    const fy = fire.y + fire.height / 2;
+    await page.locator('#fire-btn').dispatchEvent('pointerdown', {
+      pointerId: 32,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: fx,
+      clientY: fy,
+      button: 0,
+      buttons: 1,
+    });
+    await page.waitForTimeout(160);
+    const shooting = await snapshot(page);
+    await page.locator('#fire-btn').dispatchEvent('pointerup', {
+      pointerId: 32,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: fx,
+      clientY: fy,
+      button: 0,
+      buttons: 0,
+    });
+    expect(shooting.bullets as number).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
   });
 
   test('mobile portrait: controls sit below the stage and drive the tank', async ({ page, isMobile }) => {

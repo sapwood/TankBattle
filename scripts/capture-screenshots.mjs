@@ -73,6 +73,18 @@ const shot = (page, name) => page.screenshot({ path: `${OUT_DIR}/${name}.png` })
   await page.waitForTimeout(400);
   await shot(page, 'desktop-result-win');
 
+  // Extra world tour frames.
+  for (const [index, name] of [
+    [3, 'desktop-world-magenta'],
+    [6, 'desktop-world-emerald'],
+    [10, 'desktop-world-nova'],
+  ]) {
+    await page.evaluate((i) => window.__TANK_DEBUG__.startLevel(i), index);
+    await skipCountdown(page);
+    await page.waitForTimeout(600);
+    await shot(page, name);
+  }
+
   await context.close();
 }
 
