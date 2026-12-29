@@ -2,6 +2,45 @@
 
 All notable changes to Tank Battle: Neon Arena are documented here. Versions follow semantic versioning where practical; the original prototype is preserved as `v1.0.0-original`.
 
+## [2.3.0] — 2026-12-29
+
+A full look-and-sound makeover to **Tank Battle: Candy Kingdom**, driven by playtest feedback that the 2D game was fun but the dark neon palette and synth audio felt less appealing than a bright, soft-candy, cute style.
+
+### Added
+
+- **Candy visual theme across the whole game**
+  - Four bright pastel worlds: **Strawberry Swirl**, **Lemon Pop Lane**, **Mint Sprinkles**, and **Grape Gummy Grove**.
+  - Procedural backgrounds with soft diagonal candy stripes, sugar clouds, lollipop swirls (spiral-drawn), polka dots, colorful sprinkles, a dotted grid, and a thick white icing rim with gumdrop corners.
+  - Gummy/jelly breakable bricks with glossy shines, inner glow, and sugar sparkles; candy-cane striped wafer walls for indestructible blocks.
+  - Cute candy tanks: rounded glossy hulls with big jelly-bean eyes, glints, rosy cheeks and playful brows for rivals, licorice tracks with cream treads, wafer-stick barrels, swirled lollipop turrets, white-chocolate player sprinkles, a jelly button on bombers, and a frosting crown on bosses.
+  - Pastel soap-bubble shield, gumball mines with blinking candy buttons, frosted medallion power-ups, and candy-drop bullets with berry outlines so they pop on the bright backdrop.
+  - Full bright UI restyle: rounded Fredoka display type, frosted cream cards with polka-dot texture, pink hard-candy buttons, candy-color world cards, soft pink HUD, light joystick/FIRE controls, and pastel result/pause/settings panels.
+  - Renamed worlds, 12 levels, and bosses for the theme: Sugar Spark, Twin Swirls, Bubblegum Bandit, Jellybean Junction, Lollipop Pinwheel, Gumdrop Sphinx, Sprinkle Meadow, Wafer Lattice, Minty Machine, Pop Rock Steps, Gummy Grid, Candy King; arcade boss is now **Candy Warden**. Save key and schema are unchanged so existing progress carries over.
+  - Rebranded HTML/meta/PWA manifest to **Tank Battle: Candy Kingdom**, theme color `#ffd6ea`, with a new candy tank SVG favicon and regenerated 192/512/maskable PNG icons.
+- **Cute, happy audio engine** rewritten in `src/game/audio.ts`:
+  - New 4-bar, 128 BPM candy-pop loop in C major: bouncy marimba melody, glockenspiel sparkles, soft sine bass, light bouncy kick, and airy shakers.
+  - Bubbly toy-pop shots, cartoon boop enemy shots, gentle two-note aim telegraph, xylophone steel clink, soft squishy tank hits, double candy crunch for bricks, soft poof explosions, descending-cute boss pop, rising pickup chimes, friendly "boing" hurt, glassy bubble shield, ascending bomb sparkles, happy wave fanfare, gentle two-tone warning, sweet win melody, gentle descending "aww" defeat, plus soft pause/resume bubbles.
+- **Share Result button** on every result card (campaign, Endless, Daily): copies a friendly score message to the clipboard via `navigator.clipboard` with an `execCommand` fallback and shows "Copied!" feedback.
+- **Auto-pause on tab hide / window blur** so a run never continues unseen.
+- Candy-colored update to How to Play copy, player/foe markers, and setting descriptions.
+
+### Changed
+
+- Bullets, particles, aim telegraphs, spawn portals, texts, banners, and pickups redrawn for light backgrounds: berry outlines instead of additive neon glow, berry-stroked rounded pop text, and readable saturated colors.
+- Player bullet color is bubblegum pink, enemy bullets orange, boss bullets grape.
+- Renderer text and banners use Fredoka with berry outlines; HUD/UI copy now says "Sweet & friendly arcade", "Candy Ace", and "Sugar Rush!".
+- Package renamed to `tank-battle-candy-kingdom`, version bumped to `2.3.0`.
+- Tests updated for the new world/level/boss names and Share Result; E2E suite title updated to Candy Kingdom.
+
+### Fixed
+
+- Scoped the light mobile touch-deck background to portrait so it no longer paints over the playfield in landscape touch mode.
+- Removed a duplicate visibility change listener introduced while adding auto-pause.
+
+### Verified
+
+- `npm run typecheck`: pass; 44/44 unit tests; 10/10 applicable E2E runs (10 platform skips); production build succeeds; `npm audit --omit=dev`: 0 vulnerabilities; all 18 screenshots refreshed and reviewed.
+
 ## [2.2.0] — 2026-12-29
 
 A feel and retention update for the 2D game, driven by playtest feedback that physical inertia/turn-delay handling felt sluggish rather than smooth. The goal: the instant, soft, juicy satisfaction of a great one-button WeChat game, with reasons to come back tomorrow.

@@ -238,3 +238,38 @@ Full details: [releases/v2.1.0.md](releases/v2.1.0.md).
 - Visual QA: 18 screenshots reviewed, including Daily Challenge gameplay and Daily result.
 
 Full details: [releases/v2.2.0.md](releases/v2.2.0.md).
+
+## 11. v2.3.0 update — Candy Kingdom art, cute audio, and finishing polish (2026-12-29)
+
+### Feedback and goals
+
+- Playtest feedback: the 2D game now plays well, but the dark neon colors and synth audio felt less appealing — switch to a bright, colorful, soft-candy/lollipop look and cute, happy sound effects. Also asked for any other improvements to make it feel like a perfect web game.
+- Goals: replace the visual identity end-to-end (world, tanks, walls, bullets, UI, icons, branding), replace the audio identity end-to-end (music + every SFX), keep all gameplay/levels/saves intact, and add a couple of high-value web-game finishing touches.
+
+### Plan and what was implemented
+
+1. **Candy world data (`levels.ts`, `constants.ts`)** — 4 pastel worlds (Strawberry Swirl, Lemon Pop Lane, Mint Sprinkles, Grape Gummy Grove) with bright gradients, candy brick/steel colors, and white grid; 12 renamed candy levels and 4 candy bosses (Bubblegum Bandit, Gumdrop Sphinx, Minty Machine, Candy King); arcade boss renamed Candy Warden; player cyan-mint, scout lemon, heavy lime, bomber orange, boss grape; power-up palette updated (Bubble Shield).
+2. **Canvas art (`renderer.ts`)** — procedural lollipop swirls, sugar clouds, diagonal stripes, polka dots, sprinkles, dotted grid, icing rim, gumdrop corners; glossy gummy bricks and candy-cane wafer walls; cute eye-and-cheek tanks with swirl turrets, wafer barrels, licorice tracks, player sprinkles, bomber gumball, boss crown; berry-outlined candy bullets; frosted medallion pickups; gumball mines; soap-bubble shield; berry-outlined Fredoka pop text and banners; normal-composite particles for light backgrounds.
+3. **UI (`styles.css`, `index.html`, `ui.ts`, `vite.config.ts`, `public/favicon.svg`, `public/icons/*`)** — bright cream/pink frosted cards, white borders, hard-candy shadows, pink gradient brand title, pink HUD and cream portrait touch deck, lavender Endless and lemon Daily cards, rounded Fredoka everywhere; rebranded to Tank Battle: Candy Kingdom with new meta/PWA names, theme color, SVG favicon, and regenerated PNG icons; Share Result button with clipboard + fallback + "Copied!" state.
+4. **Audio (`audio.ts`)** — full rewrite to cute happy WebAudio: 128 BPM C-major marimba/glockenspiel/bass/kick/shaker loop plus bubbly toy-pop SFX for every game event.
+5. **Finishing polish (`main.ts`, `styles.css`)** — auto-pause on tab hide/window blur; fixed landscape touch-deck overlay regression; level card tint deepened; how-to/settings copy rewritten for the candy theme.
+6. **Tests and docs** — names updated in unit tests and E2E; Daily E2E now checks Share Result visible and clickable; README, CHANGELOG, TESTING, checklist, this plan, v2.3.0 release notes rewritten; 18 screenshots recaptured.
+
+### Decisions and reasons
+
+- **Rework compositing, not just palette:** additive neon glow vanishes on pastel, so bullets/particles/text/pickups switched to normal compositing with berry outlines and white glints for readability on light backgrounds.
+- **Cute faces on tanks:** eyes, glints and rosy cheeks change the mood immediately; rivals get small brows so they still read as opponents without being scary.
+- **Stay 100% procedural:** every candy texture and every sound is generated at runtime, preserving offline PWA size, zero third-party licensing risk, and instant loading.
+- **Keep the save key:** rebranding the game name and worlds should not erase players' stars, daily streak, or settings; `neonTankArena.save.v2` stays stable.
+- **Share + auto-pause:** the highest-leverage "perfect web game" additions with no backend or new dependencies — a copyable result line extends the Daily streak loop, and auto-pause protects players' runs in a tab-based environment.
+
+### Verification summary
+
+- `npm run typecheck`: pass.
+- `npm test`: 44/44 pass.
+- `npm run build`: pass (JS 32.09 kB gzip, CSS 9.38 kB gzip, HTML 5.50 kB gzip, PWA 19 entries / 353.66 KiB).
+- `npm run test:e2e`: 10 pass / 0 fail / 10 platform skips.
+- `npm audit --omit=dev`: 0 vulnerabilities.
+- Visual QA: 18 screenshots reviewed; found and fixed brand-title background-clip and landscape touch-deck overlay issues during QA.
+
+Full details: [releases/v2.3.0.md](releases/v2.3.0.md).

@@ -2,6 +2,7 @@
 
 This is the list of what a professional game studio does to ship a browser game. Every item is marked with its real status in this repository so the gap between "shipped quality" and "nice to have later" is explicit and honest.
 
+> **v2.3.0 update (2D, `main`):** visual and audio identity remake to **Tank Battle: Candy Kingdom** — bright pastel candy/lollipop worlds, glossy gummy bricks, candy-cane wafer walls, cute faced tanks, full bright UI restyle, new favicon/PWA icons, and a rewritten cute toy-box audio engine (marimba/glockenspiel loop + bubbly SFX). Adds Share Result (clipboard with fallback), auto-pause on hidden tab/window blur, and fixes landscape touch-deck compositing. See [releases/v2.3.0.md](releases/v2.3.0.md).  
 > **v2.2.0 update (2D, `main`):** feel and retention pass driven by playtest feedback that heavy physical handling felt unsmooth. Physical inertia/turn delay was replaced with instant-response, soft-carry arcade handling (like a polished one-button WeChat game), plus juice (squash-and-stretch, recoil pop, muzzle glow, item bob/magnet sparkles, floating combo text, HUD pops) and the Daily Challenge (seeded daily arena with local best and day streak). See [releases/v2.2.0.md](releases/v2.2.0.md).  
 > **v2.1.0 update:** multi-wave arenas with portal telegraphs, supply drops and hazard sweeps, tougher late-world enemies, wave HUD/banners/FX, and Endless Survival with saved best score. See [releases/v2.1.0.md](releases/v2.1.0.md). The items below that were marked ✅ for v2.0.0 remain in place; wave pacing, Endless Survival, and Daily Challenge strengthen sections 1, 2, 5, 8 and 13.
 
@@ -13,7 +14,7 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 
 | # | Point | Status | What was done / why |
 | --- | --- | --- | --- |
-| 1.1 | Audience and rating target | ✅ Done | Kids and families (roughly 7+). Bright friendly neon, no gore, soft failure copy ("Tank Needs a Tune-Up"), no chat, ads, or purchases. |
+| 1.1 | Audience and rating target | ✅ Done | Kids and families (roughly 7+). Bright soft-candy colors, cute expressive tanks, no gore, soft failure copy ("Tank Needs a Tune-Up"), no chat, ads, or purchases. |
 | 1.2 | Player fantasy | ✅ Done | "Command a glowing mini-tank, out-drive enemy tanks, grab power-ups, and light up the grid." Reflected in the name, title screen, art, and sound. |
 | 1.3 | Design pillars | ✅ Done | (1) Always readable, (2) Fair telegraphs, (3) Bouncy arcade feel, (4) Friendly for kids, (5) Instant play, zero downloads. Documented in [PLAN_2D.md](PLAN_2D.md). |
 | 1.4 | Core loop | ✅ Done | Clear enemies → collect brick-dropped power-ups → chain kills for combo → earn up to 3 stars → unlock the next level. Loop supports both 2-minute sessions and full 12-level runs. |
@@ -22,7 +23,7 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | 1.7 | Content scope | ✅ Done | 4 worlds, 12 authored maps, 3 regular enemy classes + bosses, 5 power-ups, 4 boss names with distinct health scaling and enrage. |
 | 1.8 | Onboarding | ✅ Done | Title screen → Start Adventure; a single contextual level-1 hint ("Move with arrows or WASD · Hold SPACE to fire!" / touch wording) that disappears on first input; a full illustrated How to Play screen. |
 | 1.9 | Monetization design | ➖ N/A | Intentionally none: no ads, no IAP, no account, no tracking. It is a self-contained kids arcade game. |
-| 1.10 | Live-ops/event design | 🟡 Partial | Daily Challenge provides a backend-free daily cadence (local date seed, daily best, consecutive-day streak). Seasonal events, cloud leaderboards, and share cards remain deferred. |
+| 1.10 | Live-ops/event design | 🟡 Partial | Daily Challenge provides a backend-free daily cadence (local date seed, daily best, consecutive-day streak), and result cards include a clipboard Share Result button. Seasonal events and cloud leaderboards remain deferred. |
 | 1.11 | Level authoring workflow | 🟡 Partial | Maps are hand-authored, readable 16×9 character grids in `src/game/levels.ts`, validated by unit tests (size, markers, row counts). No visual level editor yet. |
 | 1.12 | Localization | ⏭ Deferred | English launch only. UI copy lives in markup and UI helpers; strings are not yet externalized into locale files. |
 
@@ -60,14 +61,14 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | 3.7 | Particles and VFX | ✅ Done | Pooled particle system capped at ~420 particles; floating score and combo text; firing recoil pop + muzzle glow; hit pop; bobbing pickups with magnet sparkle trails; mine warning ring; shield bubble; spawn/countdown banners; HUD score/combo bounce; win/lose overlay effects. |
 | 3.8 | Death/win/lose cadence | ✅ Done | Short end delay (1.35 s win / 1.45 s lose) with slow-motion/confetti/explosion beats before the result card appears, so outcomes feel earned instead of abrupt. |
 | 3.9 | Responsiveness settings | ✅ Done | `reduceMotion` plus `prefers-reduced-motion` reduce particles/shake; separate Screen Shake toggle; `body.reduce-motion` CSS removes UI animation/transition. |
-| 3.10 | Audio/visual sync | 🟡 Partial | Events are emitted from the simulation and played in the same frame; final mix/haptics should still get a human listening pass on real phones (see §5). |
+| 3.10 | Audio/visual sync | 🟡 Partial | Events are emitted from the simulation and played in the same frame; the v2.3.0 cute audio rewrite runs cleanly in automation but still needs a human listening pass on laptop and phone speakers (see §5). |
 | 3.11 | Haptics | ⏭ Deferred | No `navigator.vibrate` on hits; optional mobile polish for a later release. |
 
 ## 4. Art direction and visual design
 
 | # | Point | Status | What was done / why |
 | --- | --- | --- | --- |
-| 4.1 | Art direction | ✅ Done | "Toy-neon arcade": deep navy arenas, glowing pink bricks, bright cyan hero tank, warm yellow enemies, Orbitron display type + rounded Fredoka body type. |
+| 4.1 | Art direction | ✅ Done | "Candy Kingdom toy box": four pastel candy worlds with lollipop swirls, sugar clouds, sprinkles, glossy gummy bricks, candy-cane wafer walls, swirled lollipop turrets, glossy hulls with big eyes and rosy cheeks, and rounded Fredoka type throughout. |
 | 4.2 | Palette and readability | ✅ Done | Player (cyan) vs enemies (yellow/amber) vs hazards (pink/amber) vs bricks (pink) are clearly separated; walls, tanks, bullets, and telegraphs each have distinct silhouettes. |
 | 4.3 | Procedural art pipeline | ✅ Done | No external sprites: tanks, bricks, steel blocks, bullets, items, mines, glows, and backgrounds are drawn on Canvas 2D; backgrounds/tiles/glow sprites are cached offscreen. Keeps the bundle tiny and license-clean. |
 | 4.4 | Tank orientation and polish | ✅ Done | Tank art points up at rotation 0 with tracks, hull gradient, headlights, bumper, markings per class, boss crown, and shield ring. Visual QA caught and fixed a 90° rotation offset in `renderer.ts`. |
@@ -83,8 +84,8 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 
 | # | Point | Status | What was done / why |
 | --- | --- | --- | --- |
-| 5.1 | Music | ✅ Done | Procedural 122 BPM 4-bar Am–F–C–G loop with bass, arpeggio, kick, and hats scheduled via Web Audio. Zero audio files to download. |
-| 5.2 | Sound effects | ✅ Done | Full synthesized SFX suite: shoot, enemy aim, impacts, brick break, tank hit/destroy, player hurt, pickup, item spawn, bomb, mine drop/explode, bullet clash, combo, boss enrage, level win/loss, UI clicks. |
+| 5.1 | Music | ✅ Done | Procedural 128 BPM 4-bar C–Am–F–G candy-pop loop: bouncy marimba melody, glockenspiel sparkles, soft sine bass, bouncy kick, and light shakers scheduled via Web Audio. Zero audio files to download. |
+| 5.2 | Sound effects | ✅ Done | Full cute synthesized SFX suite: bubbly toy-pop shots, boop enemy shots, gentle aim chime, xylophone steel clinks, soft tank thumps, double candy crunch, poof explosions, descending boss pop, rising pickup chimes, friendly boing hurt, glassy bubble shield, ascending bomb sparkles, mine plip/poof, clash pop, combo chime, countdown/go, friendly boop-boop warning, happy win fanfare, gentle lose "aww", star bell, soft pause/resume, wave fanfares, UI bubble pops. |
 | 5.3 | Audio architecture | ✅ Done | Separate music/SFX gain buses, music ducking on big events, unlock-on-first-gesture for autoplay policies, `setSettings` live updates, `destroy` cleanup. |
 | 5.4 | Audio controls | ✅ Done | Independent music/SFX toggles and volume sliders in Settings; HUD mute button toggles both; all persisted; music stops when tab is hidden/paused. |
 | 5.5 | Mix and loudness | 🟡 Partial | Relative gains are tuned in code, but headless CI cannot judge loudness or harshness. A human listening pass on desktop + phone speakers is recommended before a wide public launch. |
@@ -181,7 +182,7 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | 12.4 | Privacy / kids compliance | ✅ Done | Zero data collection; nothing leaves the device. This is the simplest possible child-privacy posture (no COPPA/GDPR-K data processing). |
 | 12.5 | Privacy policy page | ⏭ Deferred | No hosted privacy policy URL yet; required before app-store/PWA-store submission. The README documents the zero-data posture. |
 | 12.6 | Third-party licenses | ✅ Done | Fonts are SIL OFL 1.1 via `@fontsource`; dev dependencies are MIT/Apache/BSD-family. [CREDITS.md](CREDITS.md) records them. Project code is UNLICENSED/proprietary. |
-| 12.7 | Trademark/name clearance | ⏭ Deferred | "Tank Battle: Neon Arena" has not been trademark-searched; do this before commercial publishing. |
+| 12.7 | Trademark/name clearance | ⏭ Deferred | "Tank Battle: Candy Kingdom" has not been trademark-searched; do this before commercial publishing. |
 | 12.8 | Content safety | ✅ Done | No gore, no weapons realism, no external links, no chat, no ads, no purchases — age-appropriate for kids. |
 | 12.9 | Supply chain | 🟡 Partial | Lockfile committed; CI uses `npm ci`; production audit clean; no SRI/provenance or Dependabot setup yet. |
 
