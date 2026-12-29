@@ -13,6 +13,7 @@ import { Renderer2D } from './game/renderer';
 import {
   loadSave,
   persistSave,
+  recordEndlessResult,
   recordResult,
   resetProgress,
   sanitizeSettings,
@@ -20,7 +21,7 @@ import {
   type Settings,
 } from './game/save';
 import { GameSim } from './game/simulation';
-import type { SimEvent } from './game/types';
+import type { SimEvent, SimMode } from './game/types';
 import { GameUI, type HudModel, type ResultView } from './ui';
 
 type AppState = 'menu' | 'levels' | 'howto' | 'playing' | 'paused' | 'result';
@@ -64,6 +65,7 @@ function init(): void {
   let state: AppState = 'menu';
   let sim: GameSim | null = null;
   let currentLevel = 0;
+  let runMode: SimMode = 'campaign';
 
   let countdown = 0;
   let countLabel = '';
@@ -73,6 +75,12 @@ function init(): void {
   let hitstop = 0;
   let hintVisible = false;
   let lastTime = performance.now();
+
+  let bannerText = '';
+  let bannerSub = '';
+  let bannerColor = '#8ff0ff';
+  let bannerTimer = 0;
+  let bannerDuration = 1.5;
 
   // ---------------------------------------------------------------- audio unlock
 
@@ -87,10 +95,11 @@ function init(): void {
 
   const ui = new GameUI({
     onPlay: () => startLevel(Math.min(save.unlockedLevel, LEVELS.length - 1)),
+    onEndless: () => startEndless(),
     onPickLevel: (index) => startLevel(index),
     onResume: () => resumeGame(),
-    onRestart: () => startLevel(currentLevel),
-    onRetry: () => startLevel(currentLevel),
+    onRestart: () => restartCurrent(),
+    onRetry: () => restartCurrent(),
     onNext: () => startLevel(Math.min(LEVELS.length - 1, currentLevel + 1)),
     onQuit: () => showMenu(),
     onShowMenu: () => showMenu(),
@@ -148,6 +157,9 @@ function init(): void {
     const boss = s.boss;
     return {
       levelIndex: s.levelIndex,
+      mode: s.mode,
+      wave: s.wave,
+      totalWaves: s.totalWaves,
       score: s.score,
       hp: p.hp,
       combo: s.combo,
@@ -157,13 +169,31 @@ function init(): void {
       shield: p.shield,
       boss: boss
         ? {
-            name: s.level.bossName ?? 'BOSS',
+            name: s.bossName,
             hp: boss.hp,
             maxHp: boss.maxHp,
             enraged: boss.enraged,
           }
         : null,
     };
+  }
+
+  function setBanner(text: string, sub: string, color: string, duration: number): void {
+    bannerText = text;
+    bannerSub = sub;
+    bannerColor = color;
+    bannerDuration = duration;
+    bannerTimer = duration;
+  }
+
+  function drawWaveBanner(dt: number): void {
+    if (bannerTimer <= 0) return;
+    bannerTimer = Math.max(0, bannerTimer - dt);
+    if (bannerTimer <= 0) return;
+    const age = Math.max(0, bannerDuration - bannerTimer);
+    const alpha = Math.min(1, age / 0.14) * Math.min(1, bannerTimer / 0.32);
+    const scale = 0.72 * (1.16 - 0.16 * Math.min(1, age / 0.18));
+    renderer.drawBanner(bannerText, scale, alpha, bannerColor, bannerSub);
   }
 
   // --------------------------------------------------------------- navigation
@@ -175,6 +205,7 @@ function init(): void {
     goFlash = 0;
     hitstop = 0;
     hintVisible = false;
+    bannerTimer = 0;
     setAppState('menu');
     input.reset();
     audio.setDucked(false);
@@ -199,13 +230,13 @@ function init(): void {
 
   // ------------------------------------------------------------------ gameplay
 
-  function startLevel(index: number): void {
-    currentLevel = Math.max(0, Math.min(LEVELS.length - 1, Math.round(index)));
-    sim = new GameSim(currentLevel);
+  function beginRun(next: GameSim, levelIndex: number, mode: SimMode): void {
+    sim = next;
+    runMode = mode;
     renderer.reset();
     renderer.setPreferences(effectiveMotion(), save.settings.screenShake);
     ui.resetHud();
-    ui.setLevelHeader(currentLevel);
+    ui.setLevelHeader(levelIndex, mode);
     ui.hideHint();
     hintVisible = false;
 
@@ -215,6 +246,7 @@ function init(): void {
     ending = false;
     endDelay = 0;
     hitstop = 0;
+    bannerTimer = 0;
     lastTime = performance.now();
 
     input.reset();
@@ -222,16 +254,31 @@ function init(): void {
     ui.show(null);
     audio.setDucked(false);
     audio.startMusic();
-    ui.updateHud(buildHudModel(sim), isMuted());
+    ui.updateHud(buildHudModel(next), isMuted());
 
-    if (!save.tutorialSeen && currentLevel === 0) {
+    if (!save.tutorialSeen && (mode === 'endless' || levelIndex === 0)) {
       hintVisible = true;
       ui.showHint(
         isTouch
-          ? 'Use the pad to move · Hold FIRE to shoot!'
-          : 'Move with arrows or WASD · Hold SPACE to fire!',
+          ? 'Use the pad to drive · Hold FIRE to shoot!'
+          : 'Drive with arrows or WASD · Hold SPACE to fire!',
       );
     }
+  }
+
+  function startLevel(index: number): void {
+    currentLevel = Math.max(0, Math.min(LEVELS.length - 1, Math.round(index)));
+    beginRun(new GameSim(currentLevel), currentLevel, 'campaign');
+  }
+
+  function startEndless(): void {
+    currentLevel = 0;
+    beginRun(new GameSim(0, { mode: 'endless' }), 0, 'endless');
+  }
+
+  function restartCurrent(): void {
+    if (runMode === 'endless') startEndless();
+    else startLevel(currentLevel);
   }
 
   function dismissHint(): void {
@@ -320,6 +367,34 @@ function init(): void {
           audio.play('alarm');
           hitstop = Math.max(hitstop, 0.05);
           break;
+        case 'waveStart':
+          audio.play(e.boss ? 'alarm' : 'wave');
+          if (e.wave > 1) {
+            setBanner(
+              e.boss ? 'BOSS WAVE' : `WAVE ${e.wave}`,
+              e.boss
+                ? e.total > 0
+                  ? `Wave ${e.wave} of ${e.total} · Boss incoming`
+                  : `Wave ${e.wave} · Boss incoming`
+                : e.total > 0
+                  ? `Wave ${e.wave} of ${e.total}`
+                  : `Endless Survival · Wave ${e.wave}`,
+              e.boss ? '#ffb0ff' : '#8ff0ff',
+              1.5,
+            );
+          }
+          break;
+        case 'waveClear':
+          if (!e.final) {
+            audio.play('waveClear');
+            setBanner('WAVE CLEAR', `+${e.bonus} · Supply drop!`, '#8dffb0', 1.25);
+          }
+          break;
+        case 'arenaChanged':
+          ui.setLevelHeader(e.levelIndex, 'endless');
+          break;
+        case 'enemySpawn':
+        case 'enemySpawned':
         case 'itemSpawned':
         case 'levelWon':
         case 'levelLost':
@@ -335,17 +410,34 @@ function init(): void {
     }
     const result = sim.result;
     const index = currentLevel;
-    const outcome = recordResult(save, index, result.stars, result.score, result.won);
-    save = outcome.save;
-    persistSave(save);
+    let newBestStars = false;
+    let newBestScore = false;
+    let unlockedNew = false;
+    let endlessBest = save.endlessBest;
+
+    if (result.mode === 'endless') {
+      const record = recordEndlessResult(save, result.score);
+      save = record.save;
+      persistSave(save);
+      newBestScore = record.newBest;
+      endlessBest = record.best;
+    } else {
+      const outcome = recordResult(save, index, result.stars, result.score, result.won);
+      save = outcome.save;
+      persistSave(save);
+      newBestStars = outcome.newBestStars;
+      newBestScore = outcome.newBestScore;
+      unlockedNew = outcome.unlockedNew;
+    }
 
     const view: ResultView = {
       levelIndex: index,
       result,
-      isFinal: result.won && index === LEVELS.length - 1,
-      newBestStars: outcome.newBestStars,
-      newBestScore: outcome.newBestScore,
-      unlockedNew: outcome.unlockedNew,
+      isFinal: result.mode === 'campaign' && result.won && index === LEVELS.length - 1,
+      newBestStars,
+      newBestScore,
+      unlockedNew,
+      endlessBest,
     };
     input.reset();
     audio.setDucked(true);
@@ -400,6 +492,7 @@ function init(): void {
         endDelay -= dt;
         renderer.update(dt);
         renderer.draw(sim);
+        drawWaveBanner(dt);
         if (endDelay <= 0) finishLevel();
         return;
       }
@@ -421,6 +514,7 @@ function init(): void {
         renderer.update(dt * 0.25);
         renderer.draw(sim);
         drawGoFlash();
+        drawWaveBanner(dt * 0.35);
         ui.updateHud(buildHudModel(sim), isMuted());
         return;
       }
@@ -445,6 +539,7 @@ function init(): void {
 
       renderer.draw(activeSim);
       drawGoFlash();
+      drawWaveBanner(dt);
       ui.updateHud(buildHudModel(activeSim), isMuted());
       return;
     }
@@ -490,13 +585,21 @@ function init(): void {
       snapshot: () => ({
         state,
         screen: ui.currentScreen,
+        mode: sim?.mode ?? runMode,
         level: currentLevel,
+        wave: sim?.wave ?? 0,
+        totalWaves: sim?.totalWaves ?? 0,
+        waveState: sim?.waveState ?? null,
+        waveEnemies: sim?.waveEnemiesRemaining() ?? 0,
+        wavesCleared: sim?.wavesCleared ?? 0,
         phase: sim?.phase ?? null,
         score: sim?.score ?? 0,
         hp: sim?.player.hp ?? 0,
         playerX: sim?.player.x ?? 0,
         playerY: sim?.player.y ?? 0,
         playerDir: sim?.player.dir ?? -1,
+        moveDir: sim?.player.moveDir ?? -1,
+        vel: sim?.player.vel ?? 0,
         bullets: sim?.bullets.length ?? 0,
         enemies: sim?.enemiesAlive() ?? 0,
         kills: sim?.kills ?? 0,
@@ -505,8 +608,20 @@ function init(): void {
         ending,
         stars: sim?.result?.stars ?? null,
         combo: sim?.combo ?? 0,
+        endlessBest: save.endlessBest,
       }),
       startLevel: (index: number) => startLevel(index),
+      startEndless: () => startEndless(),
+      clearWave: () => {
+        if (!sim || state !== 'playing' || ending) return;
+        countdown = 0;
+        goFlash = 0;
+        sim.debugClearWave();
+      },
+      skipIntermission: () => {
+        if (!sim || state !== 'playing' || ending) return;
+        sim.debugSkipIntermission();
+      },
       winLevel: () => {
         if (!sim || state !== 'playing' || ending) return;
         countdown = 0;

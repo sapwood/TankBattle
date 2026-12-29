@@ -4,6 +4,8 @@ export type EnemyKind = 'scout' | 'heavy' | 'bomber' | 'boss';
 export type TankKind = 'player' | EnemyKind;
 export type PowerKind = 'triple' | 'rapid' | 'shield' | 'bomb' | 'life';
 export type SimPhase = 'playing' | 'won' | 'lost';
+export type SimMode = 'campaign' | 'endless';
+export type WaveState = 'active' | 'intermission';
 
 export interface Tank {
   id: number;
@@ -11,7 +13,16 @@ export interface Tank {
   kind: TankKind;
   x: number;
   y: number;
+  /** Hull / turret facing direction. */
   dir: Dir;
+  /** Direction the hull is actually driving along (lags behind dir during turns). */
+  moveDir: Dir;
+  /** Signed forward speed in px/s (never negative; braking precedes turning around). */
+  vel: number;
+  /** Seconds left before the pending turn completes. */
+  turnTimer: number;
+  /** Direction waiting for the brake/turn delay, or -1 when not turning. */
+  pendingDir: Dir | -1;
   hp: number;
   maxHp: number;
   radius: number;
@@ -71,6 +82,7 @@ export interface Mine {
 
 export interface LevelResult {
   levelIndex: number;
+  mode: SimMode;
   won: boolean;
   score: number;
   stars: number;
@@ -82,6 +94,11 @@ export interface LevelResult {
   maxCombo: number;
   timeBonus: number;
   noDamageBonus: number;
+  waveBonus: number;
+  /** 1-based wave reached when the run ended. */
+  wave: number;
+  totalWaves: number;
+  wavesCleared: number;
 }
 
 export interface SimInput {
@@ -114,5 +131,10 @@ export type SimEvent =
   | { type: 'bulletClash'; x: number; y: number }
   | { type: 'combo'; combo: number; mult: number }
   | { type: 'bossEnraged'; x: number; y: number }
+  | { type: 'waveStart'; wave: number; total: number; boss: boolean }
+  | { type: 'waveClear'; wave: number; bonus: number; final: boolean }
+  | { type: 'enemySpawn'; x: number; y: number; kind: EnemyKind; duration: number }
+  | { type: 'enemySpawned'; x: number; y: number; kind: EnemyKind }
+  | { type: 'arenaChanged'; levelIndex: number; name: string }
   | { type: 'levelWon'; result: LevelResult }
   | { type: 'levelLost'; result: LevelResult };

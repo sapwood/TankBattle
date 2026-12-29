@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#070b24" />
     <meta
       name="description"
-      content="Tank Battle: Neon Arena — a friendly neon tank arcade adventure for kids and families. 12 levels, bosses, power-ups, and touch controls."
+      content="Tank Battle: Neon Arena — a friendly neon tank arcade adventure for kids and families. 12 multi-wave levels, bosses, power-ups, Endless Survival, and touch controls."
     />
     <meta property="og:title" content="Tank Battle: Neon Arena" />
     <meta property="og:description" content="Roll out, power up, and light up the grid! A kid-friendly neon tank arcade adventure." />
@@ -109,7 +109,10 @@
             </div>
           </div>
           <div class="hud-center">
-            <div class="hearts" id="hearts" role="img" aria-label="Hearts remaining"></div>
+            <div class="hearts-row">
+              <div class="hearts" id="hearts" role="img" aria-label="Hearts remaining"></div>
+              <span class="wave-chip" id="wave-chip" aria-label="Wave">WAVE 1/3</span>
+            </div>
             <div class="buffs" id="buffs" aria-label="Active power-ups"></div>
           </div>
           <div class="hud-actions">
@@ -187,6 +190,15 @@
                 <svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
               </button>
 
+              <button type="button" class="btn btn-secondary btn-endless" id="btn-endless">
+                <span class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg></span>
+                <span class="btn-play-text">
+                  <strong>Endless Survival</strong>
+                  <small id="endless-best">How long can you last?</small>
+                </span>
+                <svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </button>
+
               <div class="menu-row">
                 <button type="button" class="btn btn-secondary" id="btn-levels">
                   <svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Level Select
@@ -252,7 +264,7 @@
             <div class="howto-grid">
               <article class="howto-card">
                 <span class="howto-badge badge-cyan">1</span>
-                <h3>Move &amp; Fire</h3>
+                <h3>Drive &amp; Fire</h3>
                 <ul class="howto-list">
                   <li><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd></span><em>Keyboard</em></li>
                   <li><span><kbd>SPACE</kbd> or <kbd>J</kbd></span><em>Fire (hold it!)</em></li>
@@ -260,6 +272,7 @@
                   <li><span>Left pad + <strong>FIRE</strong></span><em>Touch</em></li>
                   <li><span>Stick / D-pad + <strong>A</strong></span><em>Gamepad</em></li>
                 </ul>
+                <p class="howto-tip">Tanks have weight! Hold a direction to build speed, release to coast, and allow a beat to brake and turn.</p>
               </article>
 
               <article class="howto-card">
@@ -293,7 +306,7 @@
                 <span class="howto-badge badge-gold">3</span>
                 <h3>Earn 3 Stars</h3>
                 <ul class="star-rules">
-                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Win the arena</strong><small>Clear every enemy tank.</small></div></li>
+                  <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Win the arena</strong><small>Clear every wave of enemy tanks.</small></div></li>
                   <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Keep every heart</strong><small>Take no damage during the level.</small></div></li>
                   <li><span class="rule-star"><svg class="icon" aria-hidden="true"><use href="#i-star" /></svg></span><div><strong>Beat the par time</strong><small>Finish before the target time.</small></div></li>
                 </ul>
@@ -308,7 +321,7 @@
                   <li><span class="foe-dot" style="--fc: #ff8a3d"></span><div><strong>Bomber</strong><small>Drops mines — watch the orange ring!</small></div></li>
                   <li><span class="foe-dot foe-boss" style="--fc: #c77dff"></span><div><strong>Boss</strong><small>Every third arena. Dodge the triple shots!</small></div></li>
                 </ul>
-                <p class="howto-tip">Enemies flash a dotted aim line before firing. Step out of the lane or hide behind a block!</p>
+                <p class="howto-tip">Enemies teleport in through glowing portals between waves. Grab the supply drop after each wave, and chase your best score in Endless Survival!</p>
               </article>
             </div>
           </div>

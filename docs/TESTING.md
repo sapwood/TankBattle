@@ -4,7 +4,7 @@
 
 ```bash
 npm run typecheck    # strict TypeScript, includes tests/
-npm test             # Vitest unit suite (27 tests)
+npm test             # Vitest unit suite (37 tests)
 npm run build        # typecheck + production build into dist/
 npm run test:e2e     # Playwright against the production build via `npm run preview`
 ```
@@ -36,9 +36,12 @@ Append `?debug=1` to the URL to expose `window.__TANK_DEBUG__`:
 
 | Method | Effect |
 | --- | --- |
-| `snapshot()` | Returns `{state, screen, level, phase, score, hp, playerX, playerY, playerDir, bullets, enemies, kills, elapsed, countdown, ending, stars, combo}`. |
-| `startLevel(index)` | Immediately starts a 0-based level (bypasses unlock for QA). |
-| `winLevel()` | Defeats all remaining enemies through the normal simulation win path. |
+| `snapshot()` | Returns `{state, screen, mode, level, wave, totalWaves, waveState, waveEnemies, wavesCleared, phase, score, hp, playerX, playerY, playerDir, moveDir, vel, bullets, enemies, kills, elapsed, countdown, ending, stars, combo, endlessBest}`. |
+| `startLevel(index)` | Immediately starts a 0-based campaign level (bypasses unlock for QA). |
+| `startEndless()` | Starts an Endless Survival run. |
+| `clearWave()` | Defeats all enemies of the current wave through the normal damage path (triggers intermission or boss-wave transition). |
+| `skipIntermission()` | Ends the between-wave breather and begins the next wave immediately. |
+| `winLevel()` | Defeats all remaining enemies across every remaining wave through the normal win path (in Endless, clears the current wave only). |
 | `hurtPlayer(amount)` | Applies damage through the normal player-hit path (mercy invulnerability is reset per call). |
 | `skipCountdown()` | Ends the intro countdown so tests can act immediately. |
 
@@ -46,26 +49,46 @@ The hook is not created without the query flag. Tests still use real keyboard an
 
 ## Automated test inventory
 
-### Unit tests — 27/27 passing
+### Unit tests — 37/37 passing (v2.1.0)
 
-- `tests/levels.test.ts` (6): 12 sequential levels across 4 worlds; every map is 16×9 with valid characters and exactly one player spawn; bosses appear on every third level with names and other levels are boss-free; every level has at least one enemy and challenge climbs; every enemy spawn is reachable from the player through the cell grid; level/world lookups clamp safely.
-- `tests/save.test.ts` (7): defaults when storage is empty or unavailable; survives corrupt JSON and clamps out-of-range values; migrates the original prototype `tankSave` format; records wins, bests, and unlocks while ignoring losses; persists and reloads the full save; reset clears progress while keeping settings; settings are sanitized independently.
-- `tests/simulation.test.ts` (14): builds the arena from level data; player movement with lane assist and arena-edge clamping; fires immediately, respects cooldown, and rapid fire shortens it; applies triple shot, rapid fire, shield, life, and bomb pickups; destroys breakable walls, scores, and drops power-ups; shields block hits and mercy invulnerability applies after damage; enemy shots are telegraphed with an aim phase before firing; bombers drop armed mines with a visible fuse; combo multipliers, star ratings, and bonuses; combo resets after the window expires; loss ends the run when hearts reach zero; scaled bosses and mega bombs chip them down in phases; all four directions work and input is rejected after the level ends; active enemy bullets are capped and heavy armor values hold.
+- `tests/levels.test.ts` (8): 12 sequential levels across 4 worlds; every map is 16×9 with valid characters and exactly one player spawn; bosses appear on every third level with names and other levels are boss-free; every level has at least one enemy and challenge climbs; every enemy spawn is reachable from the player through the cell grid; level/world lookups clamp safely; multi-wave rosters and boss placement; escalating Endless rosters with bosses every fifth wave.
+- `tests/save.test.ts` (8): defaults when storage is empty or unavailable; survives corrupt JSON and clamps out-of-range values; migrates the original prototype `tankSave` format; records wins, bests, and unlocks while ignoring losses; persists and reloads the full save; records Endless best runs without touching campaign progress; reset clears progress while keeping settings; settings are sanitized independently.
+- `tests/simulation.test.ts` (21): wave 1 portal start; wave-clear bonus, supply drop and next wave; hazard sweep between waves; combo multipliers, wave bonuses, stars and time bonuses; boss arrival only on the final wave with bomb phase damage; loss flow; acceleration cap; coasting inertia; 90° turn delay and 180° stop-before-reverse; corridor lane snapping after braking overshoot; arena-edge collision and all four directions; fire cooldown and rapid fire; all pickups including bomb wave-clear; brick destruction, scoring and drops; shields and mercy invulnerability; aim telegraphs; bomber mines; combo timer reset; late-world armor scaling; Endless wave escalation, arena rotation and boss waves; Endless death result.
 
-### End-to-end tests — 16 definitions, 8 applicable passing, 8 intentional platform skips
+### End-to-end tests — 9 definitions × 2 projects (18 runs), 9 applicable passing, 9 intentional platform skips
 
 Playwright runs the same spec file under `desktop-chrome` and `mobile-chrome`; tests that do not apply to a platform skip themselves (for example, desktop input tests skip on mobile and mobile layout tests skip on desktop). All definitions below are passing on their applicable platform(s):
 
 1. **Desktop — menu, play, move, fire, pause, resume.** Start from menu, verify countdown, real `ArrowLeft` hold moves and turns the tank, real `Space` hold creates bullets, tutorial hint disappears on input, `Escape` pauses (simulation freezes), `Escape` resumes, `P` pauses, Resume button resumes; no page or console errors.
 2. **Desktop — win flow unlocks the next level and saves stars.** Debug win through the real win path; result card appears with 3 stars and "Next: Level 2"; localStorage has `stars['1'] = 3`, `unlockedLevel = 1`, high score; Next starts Level 2 with 3 hearts and countdown; winning again and opening Level Select shows 12 cards, 3 unlocked, boss badge on Level 3, Level 4 disabled, 6/36 stars; back to menu shows Continue / Level 3 / 6/36 stars.
 3. **Desktop — loss flow offers a friendly retry.** Three hits through the normal damage path; result shows "Tank Needs a Tune-Up", "Out of Hearts", Try Again, lost styling, hidden stars; Try Again restarts Level 1 with 3 hearts in playing phase.
-4. **Desktop — boss level shows its health bar and HUD state.** Start Level 3; level label is "Level 3 · Captain Glitch"; boss bar visible with name CAPTAIN GLITCH and progressbar `aria-valuenow="100"`.
-5. **Desktop — how-to, level select, settings persistence, mute, and reset.** How-to opens/closes with Escape; level select shows 1 unlocked and 11 locked; settings change music off, shake off, music volume 35, reload, values persist in UI and storage; back destination label correct; HUD mute toggles both buses and persists; after a win, pause → settings → reset progress requires two presses, shows "Progress cleared", preserves settings, and menu returns to Start Adventure / 0 of 36 stars.
-6. **Desktop — PWA service worker controls the page and the game boots offline.** Loads the app, waits for `navigator.serviceWorker.ready` and a controller, disables the network, reloads, confirms the menu renders and Play starts a level offline.
-7. **Mobile portrait — controls sit below the stage and drive the tank.** `body.is-touch` applied; menu has no horizontal overflow and Play is in viewport; touch deck visible; joystick ≥110 px and FIRE ≥84 px; both sit below the stage and within the viewport; synthetic touch `pointerdown` on the joystick moves the tank right; touch `pointerdown` on FIRE creates a bullet; pointer-up stops input; pause and resume work via real `tap()`; no horizontal overflow while playing.
-8. **Mobile landscape — stage fits the viewport and controls overlay the corners.** 844×390 viewport: HUD ≤50 px, stage fits fully in the viewport, joystick sits in the lower half of the stage, FIRE stays inside the stage bottom-right, no horizontal overflow.
+4. **Desktop — boss health bar appears when the boss wave arrives.** Start Level 3; level label is "Level 3 · Captain Glitch"; boss bar hidden during regular waves; clearing 3 regular waves via debug helpers shows `WAVE 4/4`, then the boss bar with CAPTAIN GLITCH and progressbar `aria-valuenow="100"`.
+5. **Desktop — Endless Survival tracks waves, ends on death, and saves the best run.** Start from the menu's Endless card; verify mode, `WAVE 1`, wave chip progression to `WAVE 2` and `WAVE 3` via debug helpers, score > 0, death opens the Endless result card ("New Best Run!/Run Over!", Try Again, hidden stars), localStorage `endlessBest > 0` with no campaign stars, Try Again restarts endless at wave 1, pause → quit shows `Best` on the menu.
+6. **Desktop — how-to, level select, settings persistence, mute, and reset.** How-to opens/closes with Escape; level select shows 1 unlocked and 11 locked; settings change music off, shake off, music volume 35, reload, values persist in UI and storage; back destination label correct; HUD mute toggles both buses and persists; after a win, pause → settings → reset progress requires two presses, shows "Progress cleared", preserves settings, and menu returns to Start Adventure / 0 of 36 stars.
+7. **Desktop — PWA service worker controls the page and the game boots offline.** Loads the app, waits for `navigator.serviceWorker.ready` and a controller, disables the network, reloads, confirms the menu renders and Play starts a level offline.
+8. **Mobile portrait — controls sit below the stage and drive the tank.** `body.is-touch` applied; menu has no horizontal overflow and Play is in viewport; touch deck visible; joystick ≥110 px and FIRE ≥84 px; both sit below the stage and within the viewport; synthetic touch `pointerdown` on the joystick moves the tank right (turn delay + acceleration included); touch `pointerdown` on FIRE creates a bullet; pointer-up stops input; pause and resume work via real `tap()`; no horizontal overflow while playing.
+9. **Mobile landscape — stage fits the viewport and controls overlay the corners.** 844×390 viewport: HUD ≤50 px, stage fits fully in the viewport, joystick sits in the lower half of the stage, FIRE stays inside the stage bottom-right, no horizontal overflow.
 
-## Verification results (v2.0.0)
+## Verification results (v2.1.0)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Pass |
+| `npm test` | 37 passed / 0 failed |
+| `npm run build` | Pass — JS 92.08 kB (28.60 kB gzip), CSS 30.28 kB (7.45 kB gzip), HTML 23.08 kB (5.26 kB gzip), 6 latin WOFF2 fonts, PWA 19 precache entries / 358.31 KiB |
+| `npm run test:e2e` | 9 passed / 0 failed / 9 skipped (platform) |
+| Offline relaunch (in E2E) | Pass with `context.setOffline(true)` |
+| `npm audit --omit=dev` | 0 production vulnerabilities |
+| Visual QA | 16 screenshots captured and reviewed |
+
+## v2.1.0 visual QA notes
+
+- Verified desktop menu with the new Endless Survival card, wave chip beside hearts, portal rings + countdown arcs at spawn points, exhaust smoke behind moving tanks, `WAVE 2` / `WAVE CLEAR` banners and the boss bar on wave 4 of Captain Glitch.
+- `desktop-action.png` was updated to hold the turn key for 650 ms so the acceleration/turn-delay model has time to move the hull visibly; the older 320 ms wait produced only ~10 px of travel.
+- Added `desktop-endless.png` and `desktop-result-endless.png`; the result card hides stars, shows `New Best Run!`, the record bonus line, and Try Again / Level Select / Quit to Menu.
+- Mobile portrait: new Endless card fits without overflow and Play remains in the viewport; HUD + wave chip + touch deck remain within 390×844.
+
+## Verification results (v2.0.0, historical)
 
 | Check | Result |
 | --- | --- |
@@ -100,6 +123,8 @@ Screenshots were captured at desktop 1366×768, mobile portrait 390×844 @2x, an
 | `docs/screenshots/desktop-boss.png` | Boss arena, boss health bar, steel blocks |
 | `docs/screenshots/desktop-pause.png` | Pause overlay |
 | `docs/screenshots/desktop-result-win.png` | 3-star win card with stats and bonuses |
+| `docs/screenshots/desktop-endless.png` | Endless Survival wave 2 with banner, portal, supply drop, wave chip |
+| `docs/screenshots/desktop-result-endless.png` | Endless result card with best-run record and Try Again |
 | `docs/screenshots/mobile-menu.png` | Portrait menu |
 | `docs/screenshots/mobile-levels.png` | Portrait level select |
 | `docs/screenshots/mobile-gameplay.png` | Portrait gameplay: HUD, centered stage, touch deck below |

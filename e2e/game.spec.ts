@@ -40,7 +40,7 @@ test.describe('Tank Battle: Neon Arena', () => {
     const before = await snapshot(page);
 
     await page.keyboard.down('ArrowLeft');
-    await page.waitForTimeout(320);
+    await page.waitForTimeout(650);
     await page.keyboard.up('ArrowLeft');
     const moved = await snapshot(page);
     expect(moved.playerX as number).toBeLessThan((before.playerX as number) - 25);
@@ -101,7 +101,10 @@ test.describe('Tank Battle: Neon Arena', () => {
     await expect(page.locator('#level-label')).toHaveText('Level 2 · Twin Lanes');
     let snap = await snapshot(page);
     expect(snap.level).toBe(1);
-    expect(snap.enemies).toBe(3);
+    expect(snap.wave).toBe(1);
+    expect(snap.totalWaves).toBe(3);
+    expect(snap.enemies).toBe(0);
+    expect(snap.waveEnemies).toBe(3);
     expect(snap.hp).toBe(3);
     expect(snap.countdown).toBeGreaterThan(0);
 
@@ -160,7 +163,7 @@ test.describe('Tank Battle: Neon Arena', () => {
     expect(errors).toEqual([]);
   });
 
-  test('desktop: boss level shows its health bar and HUD state', async ({ page, isMobile }) => {
+  test('desktop: boss health bar appears when the boss wave arrives', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Desktop flow test');
     const errors = await collectErrors(page);
 
@@ -171,12 +174,109 @@ test.describe('Tank Battle: Neon Arena', () => {
     );
     await skipCountdown(page);
     await expect(page.locator('#level-label')).toHaveText('Level 3 · Captain Glitch');
-    await expect(page.locator('#boss-bar')).toBeVisible();
+    await expect(page.locator('#boss-bar')).toBeHidden();
+    let snap = await snapshot(page);
+    expect(snap.level).toBe(2);
+    expect(snap.wave).toBe(1);
+    expect(snap.totalWaves).toBe(4);
+    expect(snap.waveEnemies).toBe(2);
+
+    const dbg = (action: string) =>
+      page.evaluate(
+        (name) =>
+          (
+            window as unknown as { __TANK_DEBUG__: Record<string, () => void> }
+          ).__TANK_DEBUG__[name](),
+        action,
+      );
+
+    // Clear the three regular waves, then let the boss portal open on wave 4.
+    for (let w = 1; w <= 3; w++) {
+      await dbg('clearWave');
+      await dbg('skipIntermission');
+    }
+    await expect(page.locator('#wave-chip')).toHaveText('WAVE 4/4');
+    await expect(page.locator('#boss-bar')).toBeVisible({ timeout: 4000 });
     await expect(page.locator('#boss-name')).toHaveText('CAPTAIN GLITCH');
     await expect(page.locator('#boss-track')).toHaveAttribute('aria-valuenow', '100');
-    const snap = await snapshot(page);
-    expect(snap.level).toBe(2);
-    expect(snap.enemies).toBe(3);
+    snap = await snapshot(page);
+    expect(snap.wave).toBe(4);
+    expect(snap.enemies).toBeGreaterThanOrEqual(1);
+    expect(snap.waveEnemies).toBe(3);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('desktop: endless survival tracks waves, ends on death, and saves the best run', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Desktop flow test');
+    const errors = await collectErrors(page);
+
+    await page.goto('/?debug=1');
+    await page.locator('#btn-endless').click();
+    await expect(page.locator('#app')).toHaveAttribute('data-state', 'playing');
+    await expect(page.locator('#level-label')).toHaveText('Cyan Courtyard');
+    await skipCountdown(page);
+
+    let snap = await snapshot(page);
+    expect(snap.mode).toBe('endless');
+    expect(snap.wave).toBe(1);
+    expect(snap.totalWaves).toBe(0);
+    expect(snap.waveEnemies).toBe(2);
+    await expect(page.locator('#wave-chip')).toHaveText('WAVE 1');
+
+    const dbg = (action: string) =>
+      page.evaluate(
+        (name) =>
+          (
+            window as unknown as { __TANK_DEBUG__: Record<string, () => void> }
+          ).__TANK_DEBUG__[name](),
+        action,
+      );
+
+    await dbg('clearWave');
+    await expect(page.locator('#wave-chip')).toHaveText('WAVE 1');
+    await dbg('skipIntermission');
+    await expect(page.locator('#wave-chip')).toHaveText('WAVE 2');
+    await dbg('clearWave');
+    await dbg('skipIntermission');
+    await expect(page.locator('#wave-chip')).toHaveText('WAVE 3');
+
+    snap = await snapshot(page);
+    expect(snap.wavesCleared).toBe(2);
+    expect(snap.score as number).toBeGreaterThan(0);
+
+    await page.evaluate(() =>
+      (
+        window as unknown as { __TANK_DEBUG__: { hurtPlayer(n: number): void } }
+      ).__TANK_DEBUG__.hurtPlayer(3),
+    );
+    await expect(page.locator('.screen[data-screen="result"]')).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('#result-kicker')).toHaveText('Endless Survival');
+    await expect(page.locator('#result-title')).toHaveText(/New Best Run!|Run Over!/);
+    await expect(page.locator('#btn-result-primary')).toHaveText('Try Again');
+    await expect(page.locator('#result-stars')).toBeHidden();
+
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('neonTankArena.save.v2') ?? '{}'),
+    );
+    expect(saved.endlessBest).toBeGreaterThan(0);
+    expect(saved.stars).toEqual({});
+
+    await page.locator('#btn-result-primary').click();
+    await expect(page.locator('.screen[data-screen="result"]')).toBeHidden();
+    snap = await snapshot(page);
+    expect(snap.state).toBe('playing');
+    expect(snap.mode).toBe('endless');
+    expect(snap.wave).toBe(1);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.screen[data-screen="pause"]')).toBeVisible();
+    await page.locator('#btn-quit').click();
+    await expect(page.locator('.screen[data-screen="menu"]')).toBeVisible();
+    await expect(page.locator('#endless-best')).toContainText('Best');
 
     expect(errors).toEqual([]);
   });
@@ -343,7 +443,7 @@ test.describe('Tank Battle: Neon Arena', () => {
       button: 0,
       buttons: 1,
     });
-    await page.waitForTimeout(320);
+    await page.waitForTimeout(650);
     await page.locator('#joystick').dispatchEvent('pointerup', {
       pointerId: 21,
       pointerType: 'touch',

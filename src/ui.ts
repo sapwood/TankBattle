@@ -8,13 +8,16 @@ import {
   type SaveData,
   type Settings,
 } from './game/save';
-import type { LevelResult } from './game/types';
+import type { LevelResult, SimMode } from './game/types';
 
 export type ScreenName = 'menu' | 'levels' | 'howto' | 'settings' | 'pause' | 'result';
 export type SettingsReturn = 'menu' | 'pause';
 
 export interface HudModel {
   levelIndex: number;
+  mode: SimMode;
+  wave: number;
+  totalWaves: number;
   score: number;
   hp: number;
   combo: number;
@@ -32,10 +35,12 @@ export interface ResultView {
   newBestStars: boolean;
   newBestScore: boolean;
   unlockedNew: boolean;
+  endlessBest: number;
 }
 
 export interface UIBindings {
   onPlay(): void;
+  onEndless(): void;
   onPickLevel(index: number): void;
   onResume(): void;
   onRestart(): void;
@@ -52,8 +57,8 @@ export interface UIBindings {
   onUiSound(): void;
 }
 
-const NOTE_DEFAULT = 'Clears stars and unlocked levels on this device. Settings stay.';
-const NOTE_ARMED = 'This erases all stars and unlocked levels on this device. Tap again to confirm.';
+const NOTE_DEFAULT = 'Clears stars, unlocked levels and best runs on this device. Settings stay.';
+const NOTE_ARMED = 'This erases all stars, unlocked levels and best runs on this device. Tap again to confirm.';
 const NOTE_RESET = 'Progress cleared. A fresh adventure awaits!';
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -117,6 +122,8 @@ export class GameUI {
   private readonly btnPlay = byId<HTMLButtonElement>('btn-play');
   private readonly playLabel = byId<HTMLElement>('play-label');
   private readonly playSub = byId<HTMLElement>('play-sub');
+  private readonly btnEndless = byId<HTMLButtonElement>('btn-endless');
+  private readonly endlessBest = byId<HTMLElement>('endless-best');
   private readonly btnLevels = byId<HTMLButtonElement>('btn-levels');
   private readonly btnHowto = byId<HTMLButtonElement>('btn-howto');
   private readonly btnSettingsMenu = byId<HTMLButtonElement>('btn-settings-menu');
@@ -169,6 +176,7 @@ export class GameUI {
   private readonly pauseBtn = byId<HTMLButtonElement>('pause-btn');
   private readonly scoreEl = byId<HTMLElement>('score');
   private readonly comboEl = byId<HTMLElement>('combo-chip');
+  private readonly waveChip = byId<HTMLElement>('wave-chip');
   private readonly heartsEl = byId<HTMLElement>('hearts');
   private readonly buffsEl = byId<HTMLElement>('buffs');
   private readonly worldDot = byId<HTMLElement>('world-dot');
@@ -193,6 +201,7 @@ export class GameUI {
   private buffRefs: BuffRef[] = [];
   private scoreSig = '';
   private comboSig = '';
+  private waveSig = '';
   private bossSig = '';
   private bossPctSig = '';
   private muteSig = '';
@@ -225,6 +234,7 @@ export class GameUI {
     };
 
     bind(this.btnPlay, () => this.b.onPlay());
+    bind(this.btnEndless, () => this.b.onEndless());
     bind(this.btnLevels, () => this.b.onLevels());
     bind(this.btnHowto, () => this.b.onHowTo());
     bind(this.btnSettingsMenu, () => this.openSettings('menu'));
@@ -425,6 +435,8 @@ export class GameUI {
     const def = getLevel(index);
     this.playLabel.textContent = started ? 'Continue Adventure' : 'Start Adventure';
     this.playSub.textContent = `Level ${def.id} · ${def.name}`;
+    this.endlessBest.textContent =
+      save.endlessBest > 0 ? `Best ${formatNumber(save.endlessBest)}` : 'How long can you last?';
   }
 
   renderLevels(save: SaveData): void {
@@ -488,9 +500,49 @@ export class GameUI {
 
   renderResult(view: ResultView): void {
     const { result, levelIndex, isFinal } = view;
-    const def = getLevel(levelIndex);
-    this.resultCard.classList.toggle('is-lost', !result.won);
+    const isEndless = view.result.mode === 'endless';
+    this.resultCard.classList.toggle('is-endless', isEndless);
+    this.resultCard.classList.toggle('is-lost', isEndless ? true : !result.won);
     this.resultStars.replaceChildren();
+    this.resultStars.hidden = false;
+
+    if (isEndless) {
+      this.resultStars.hidden = true;
+      this.resultKicker.textContent = 'Endless Survival';
+      this.resultTitle.textContent = view.newBestScore ? 'New Best Run!' : 'Run Over!';
+      const wavesWord = result.wavesCleared === 1 ? 'wave' : 'waves';
+      this.resultMessage.textContent = view.newBestScore
+        ? `You held the arena for ${result.wavesCleared} ${wavesWord}!`
+        : `You held the arena for ${result.wavesCleared} ${wavesWord}. Best run: ${formatNumber(view.endlessBest)}.`;
+      this.resultStats.replaceChildren(
+        statCell(
+          'Score',
+          formatNumber(result.score),
+          view.newBestScore ? 'New best!' : undefined,
+        ),
+        statCell(
+          'Waves cleared',
+          String(result.wavesCleared),
+          `Reached wave ${result.wave}`,
+        ),
+        statCell('Enemies popped', String(result.kills)),
+        statCell('Time', `${result.elapsed.toFixed(1)}s`),
+      );
+      this.resultBonus.innerHTML = view.newBestScore
+        ? `New endless record <b>${formatNumber(result.score)}</b>!`
+        : `Best run <b>${formatNumber(view.endlessBest)}</b> — can you beat it?`;
+      this.btnResultPrimary.textContent = 'Try Again';
+      this.btnResultSecondary.textContent = 'Level Select';
+      this.btnResultTertiary.textContent = 'Quit to Menu';
+      this.resultActions = {
+        primary: () => this.b.onRetry(),
+        secondary: () => this.b.onLevels(),
+        tertiary: () => this.b.onQuit(),
+      };
+      return;
+    }
+
+    const def = getLevel(levelIndex);
 
     if (result.won) {
       this.resultKicker.textContent = isFinal ? 'Campaign Complete' : `Level ${def.id} Complete`;
@@ -542,6 +594,9 @@ export class GameUI {
       }
       if (result.timeBonus > 0) {
         bonuses.push(`Time bonus <b>+${result.timeBonus}</b>`);
+      }
+      if (result.waveBonus > 0) {
+        bonuses.push(`Wave bonus <b>+${result.waveBonus}</b>`);
       }
       this.resultBonus.innerHTML = bonuses.length
         ? bonuses.join(' · ')
@@ -608,17 +663,24 @@ export class GameUI {
     this.buffRefs = [];
     this.scoreSig = '';
     this.comboSig = '';
+    this.waveSig = '';
     this.bossSig = '';
     this.bossPctSig = '';
     this.bossBar.hidden = true;
     this.comboEl.hidden = true;
   }
 
-  setLevelHeader(levelIndex: number): void {
+  setLevelHeader(levelIndex: number, mode: SimMode = 'campaign'): void {
     const def = getLevel(levelIndex);
     const world = WORLDS[def.world] ?? WORLDS[0];
     this.worldDot.style.background = world.accent;
     this.worldDot.style.boxShadow = `0 0 14px ${world.accent}`;
+    if (mode === 'endless') {
+      this.worldName.textContent = 'Endless Survival';
+      this.levelLabel.textContent = world.name;
+      this.pauseSub.textContent = `Endless Survival · ${world.name}`;
+      return;
+    }
     this.worldName.textContent = world.name;
     this.levelLabel.textContent = `Level ${def.id} · ${def.name}`;
     this.pauseSub.textContent = `Level ${def.id} · ${def.name}`;
@@ -679,6 +741,22 @@ export class GameUI {
       const label = `${Math.ceil(entry.time)}s`;
       if (ref.time.textContent !== label) ref.time.textContent = label;
     });
+
+    // Wave indicator.
+    const waveLabel =
+      model.mode === 'endless'
+        ? `WAVE ${model.wave}`
+        : `WAVE ${model.wave}/${Math.max(1, model.totalWaves)}`;
+    if (waveLabel !== this.waveSig) {
+      this.waveSig = waveLabel;
+      this.waveChip.textContent = waveLabel;
+      this.waveChip.setAttribute(
+        'aria-label',
+        model.mode === 'endless'
+          ? `Endless Survival, wave ${model.wave}`
+          : `Wave ${model.wave} of ${model.totalWaves}`,
+      );
+    }
 
     // Score + combo.
     const scoreText = formatNumber(model.score);

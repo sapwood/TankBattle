@@ -2,6 +2,32 @@
 
 All notable changes to Tank Battle: Neon Arena are documented here. Versions follow semantic versioning where practical; the original prototype is preserved as `v1.0.0-original`.
 
+## [2.1.0] — 2026-12-29
+
+A play-feel and longevity update for the 2D game, driven by playtest feedback that levels were over in seconds and the tank felt weightless.
+
+### Added
+
+- **Physical tank driving:** lower top speed (140 px/s, down from 188), real acceleration, braking, coasting inertia, a short turn delay, cornering speed scrub on 90° turns, and a full stop before 180° reversals. Enemies use the same inertia model with class-specific turn delays.
+- **Multi-wave levels:** every arena now fights out 3 waves (4 on boss levels, with the boss arriving only on the final wave). Enemies teleport in through telegraphed spawn portals with staggered timing.
+- **Wave rhythm:** wave-clear bonuses (100 × wave), a 2.3 s breather between waves that sweeps enemy bullets and mines, and a guaranteed supply drop after every cleared wave.
+- **Endless Survival mode:** an endless wave ladder with escalating enemy stats, arena rotation every 4 waves, bosses every 5th wave, local best-score persistence, and a dedicated result screen.
+- **Tougher AI and scaling:** late-world armored Brutes (4 HP on world 2+), world-3 Bombers with 3 HP, wave-scaled enemy speed/fire rate/bullet speed, farther-reaching boss waves with world-specific escorts, and a 20 px aim tolerance.
+- **HUD and feedback:** persistent wave chip in the HUD, animated wave/boss/wave-clear banners, spawn portal telegraphs with countdown rings, exhaust smoke while tanks are moving, and new wave/wave-clear audio cues.
+- **Help and menu updates:** Endless Survival menu card with best run, updated How to Play text for weighty driving, waves, portals, and supply drops.
+- **Tests and docs:** 37 Vitest unit tests, 9 Playwright E2E definitions across desktop + mobile projects (9 applicable passes, 9 platform skips), refreshed 16-image screenshot set, updated README, testing report, plan, checklist, and release notes.
+
+### Changed
+
+- Par times rebalanced for multi-wave fights (70–140 s). Time bonus is now 5 points per second under par; no-damage bonus stays 500.
+- Level result screen reports wave bonuses; save schema adds `endlessBest` (default 0, sanitized, cleared by Reset Progress).
+- Total campaign enemy count rises (e.g. Level 1: 8 enemies across 3 waves; final level: 17 enemies across 4 waves).
+- README, professional checklist, 2D plan, testing report and screenshots updated for v2.1.0.
+
+### Fixed
+
+- QA hooks in `?debug=1` now include `startEndless`, `clearWave`, `skipIntermission`, plus mode/wave/velocity fields in `snapshot()`.
+
 ## [2.0.0] — 2026-12-29
 
 The first production-ready 2D release: a complete rebuild of the prototype on Vite, strict TypeScript, Canvas 2D, and a PWA shell, with desktop and mobile as first-class platforms.

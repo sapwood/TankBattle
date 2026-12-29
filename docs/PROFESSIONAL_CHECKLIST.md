@@ -2,6 +2,8 @@
 
 This is the list of what a professional game studio does to ship a browser game. Every item is marked with its real status in this repository so the gap between "shipped quality" and "nice to have later" is explicit and honest.
 
+> **v2.1.0 update (2D, `main`):** pacing and handling pass added after playtest feedback — physical tank driving (acceleration, braking, coasting, turn delay), 3–4 wave arenas with portal telegraphs, supply drops and hazard sweeps, tougher late-world enemies, wave HUD/banners/FX, and Endless Survival with saved best score. See [releases/v2.1.0.md](releases/v2.1.0.md). The items below that were marked ✅ for v2.0.0 remain in place; wave pacing and Endless Survival strengthen sections 1, 2, 5, 8 and 13.
+
 Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or not yet verified on real hardware) · **⏭ Deferred** (deliberately postponed, with reason) · **➖ N/A** (not applicable to this product) · **🧊 3D branch** (planned/tracked on `feat/3d-remake`).
 
 ---

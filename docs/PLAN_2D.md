@@ -170,3 +170,37 @@ Known limitations (also disclosed in README): Chrome-only automation and emulati
 1. Test the 3D remake on `feat/3d-remake`.
 2. Before a public store launch: human audio pass, physical device matrix, axe accessibility audit, privacy policy page, trademark check, and a deliberate license choice.
 3. Optional live-ops additions if desired later: privacy-first analytics, cloud saves, more worlds/levels via the existing data format.
+
+## 9. v2.1.0 update — pacing and physical handling (2026-12-29)
+
+### Feedback and goals
+
+- Playtest feedback: levels ended in seconds; tank movement felt weightless and did not follow physical rules.
+- Goals: stretch campaign levels into roughly 1.5–3 minute multi-wave fights, replace cursor-like movement with weighty tank handling, and add a replayable score-chase mode for players who want to stay longer.
+
+### Plan and what was implemented
+
+1. **Simulation (`src/game/simulation.ts`)** — physical driving model (`driveTank`) with acceleration, braking, coasting, turn delay, cornering scrub and stop-before-reverse; `moveTankAlong` lane snapping plus an align-only fallback so turns near corners do not snag. Wave state machine (`beginWave`, `spawnQueue`, `checkWaveProgress`, intermission), portal telegraph events, guaranteed supply drops, hazard sweeps between waves. Endless mode with arena rotation and boss waves. QA helpers (`debugClearWave`, `debugDefeatEnemies`, `debugSkipIntermission`).
+2. **Data (`src/game/levels.ts`)** — `waves` per level (3 regular, 4 boss), rebalanced par times, deterministic `getWaveRoster`, `campaignEnemyTotal`, and `getEndlessRoster`.
+3. **Persistence (`src/game/save.ts`)** — `endlessBest` field, sanitization, `recordEndlessResult`, reset handling.
+4. **Presentation and UI** — wave chip HUD, canvas wave/boss/wave-clear banners, spawn portals, exhaust smoke, new audio cues, Endless menu card and result card, updated how-to copy.
+5. **Tests and docs** — 37 unit tests, 9 E2E test definitions × 2 projects (9 applicable passes, 9 platform skips), refreshed screenshots, README/CHANGELOG/TESTING/checklist/release notes.
+
+### Decisions and reasons
+
+- **Waves over HP inflation:** more enemies over time adds positioning and rhythm without turning regular enemies into bullet sponges.
+- **Hybrid physical model with lane assist:** keeps weighty handling readable for kids; pure inertia in 60 px grid corridors causes frustrating wall clips, so lane snapping and align-only resolution remove snags while preserving turn lag and braking.
+- **Separate Endless mode:** satisfies "stay longer" without breaking finite, star-rated campaign levels or the 36-star total.
+- **Unchanged star rules:** win + no damage + beat par remains easy to understand; par times and wave bonuses carry the rebalance.
+- **RNG injection kept:** deterministic tests remain possible; wave composition itself is pure data.
+- **Supply drop each wave:** gives a fair recovery beat before boss waves and another small decision (route to grab it during the breather).
+
+### Verification summary
+
+- `npm run typecheck`: pass.
+- `npm test`: 37/37 pass.
+- `npm run build`: pass (JS 28.60 kB gzip, CSS 7.45 kB gzip, HTML 5.26 kB gzip, PWA 19 entries / 358.31 KiB).
+- `npm run test:e2e`: 9 pass / 0 fail / 9 platform skips.
+- Visual QA: 16 screenshots reviewed, including new Endless gameplay and result captures.
+
+Full details: [releases/v2.1.0.md](releases/v2.1.0.md).

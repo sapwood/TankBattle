@@ -10,6 +10,7 @@ import {
   loadSave,
   migrateLegacySave,
   persistSave,
+  recordEndlessResult,
   recordResult,
   resetProgress,
   sanitizeSave,
@@ -36,6 +37,7 @@ describe('save data', () => {
     expect(fresh.version).toBe(2);
     expect(fresh.unlockedLevel).toBe(0);
     expect(fresh.stars).toEqual({});
+    expect(fresh.endlessBest).toBe(0);
     expect(fresh.settings).toEqual(DEFAULT_SETTINGS);
     expect(hasProgress(fresh)).toBe(false);
     expect(totalStars(fresh)).toBe(0);
@@ -57,6 +59,7 @@ describe('save data', () => {
         stars: { '1': 99, '2': -4, '3': 2.6, '999': 3, bogus: 3 },
         bestScores: { '1': 1234.7, '2': 'nope' },
         highScore: -10,
+        endlessBest: 4321.6,
         settings: { music: 'yes', musicVolume: 4, sfxVolume: -2 },
       }),
     );
@@ -65,6 +68,7 @@ describe('save data', () => {
     expect(loaded.stars).toEqual({ '1': 3, '3': 3 });
     expect(loaded.bestScores).toEqual({ '1': 1235 });
     expect(loaded.highScore).toBe(0);
+    expect(loaded.endlessBest).toBe(4322);
     expect(loaded.settings.music).toBe(true);
     expect(loaded.settings.musicVolume).toBe(1);
     expect(loaded.settings.sfxVolume).toBe(0);
@@ -147,9 +151,36 @@ describe('save data', () => {
     expect(reset.stars).toEqual({});
     expect(reset.bestScores).toEqual({});
     expect(reset.highScore).toBe(0);
+    expect(reset.endlessBest).toBe(0);
     expect(reset.tutorialSeen).toBe(false);
     expect(reset.settings.music).toBe(false);
     expect(reset.settings.reduceMotion).toBe(true);
+  });
+
+  it('records endless best runs without touching campaign progress', () => {
+    const base = defaultSave();
+    const first = recordEndlessResult(base, 1234.6);
+    expect(first.newBest).toBe(true);
+    expect(first.best).toBe(1235);
+    expect(first.save.endlessBest).toBe(1235);
+    expect(first.save.highScore).toBe(1235);
+    expect(first.save.stars).toEqual({});
+    expect(first.save.unlockedLevel).toBe(0);
+
+    const worse = recordEndlessResult(first.save, 900);
+    expect(worse.newBest).toBe(false);
+    expect(worse.best).toBe(1235);
+    expect(worse.save.highScore).toBe(1235);
+
+    const better = recordEndlessResult(worse.save, 2000);
+    expect(better.newBest).toBe(true);
+    expect(better.best).toBe(2000);
+    expect(better.save.highScore).toBe(2000);
+    expect(base.endlessBest).toBe(0);
+
+    const store = new MemoryStorage();
+    persistSave(better.save, store);
+    expect(loadSave(store).endlessBest).toBe(2000);
   });
 
   it('sanitizes settings independently', () => {

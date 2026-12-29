@@ -19,6 +19,8 @@ export interface SaveData {
   stars: Record<string, number>;
   bestScores: Record<string, number>;
   highScore: number;
+  /** Best score in Endless Survival on this device. */
+  endlessBest: number;
   tutorialSeen: boolean;
   settings: Settings;
 }
@@ -62,6 +64,7 @@ export function defaultSave(): SaveData {
     stars: {},
     bestScores: {},
     highScore: 0,
+    endlessBest: 0,
     tutorialSeen: false,
     settings: { ...DEFAULT_SETTINGS },
   };
@@ -99,6 +102,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   save.stars = sanitizeValueRecord(r.stars, 3);
   save.bestScores = sanitizeValueRecord(r.bestScores, Number.MAX_SAFE_INTEGER);
   save.highScore = Math.round(clampNumber(r.highScore, 0, Number.MAX_SAFE_INTEGER, 0));
+  save.endlessBest = Math.round(clampNumber(r.endlessBest, 0, Number.MAX_SAFE_INTEGER, 0));
   save.unlockedLevel = Math.round(clampNumber(r.unlockedLevel, 0, LEVELS.length - 1, 0));
   save.tutorialSeen = typeof r.tutorialSeen === 'boolean' ? r.tutorialSeen : false;
 
@@ -239,6 +243,27 @@ export function recordResult(
     next.unlockedLevel = LEVELS.length - 1;
   }
   return outcome;
+}
+
+export interface EndlessOutcome {
+  save: SaveData;
+  newBest: boolean;
+  best: number;
+}
+
+/** Records an Endless Survival run, keeping the best score on this device. */
+export function recordEndlessResult(save: SaveData, score: number): EndlessOutcome {
+  const next: SaveData = {
+    ...save,
+    stars: { ...save.stars },
+    bestScores: { ...save.bestScores },
+    settings: { ...save.settings },
+  };
+  const cleanScore = Math.max(0, Math.round(score));
+  const newBest = cleanScore > next.endlessBest;
+  if (newBest) next.endlessBest = cleanScore;
+  if (cleanScore > next.highScore) next.highScore = cleanScore;
+  return { save: next, newBest, best: next.endlessBest };
 }
 
 export function resetProgress(save: SaveData): SaveData {

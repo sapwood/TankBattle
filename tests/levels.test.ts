@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { COLS, ROWS } from '../src/game/constants';
-import { LEVELS, TOTAL_STARS, WORLDS, getLevel, getWorld } from '../src/game/levels';
+import {
+  LEVELS,
+  TOTAL_STARS,
+  WORLDS,
+  campaignEnemyTotal,
+  getEndlessRoster,
+  getLevel,
+  getWaveRoster,
+  getWorld,
+} from '../src/game/levels';
 
 const VALID_CHARS = new Set(['.', 'b', '#', 'p', '1', '2', '3', '4']);
 
@@ -101,5 +110,51 @@ describe('campaign data', () => {
     expect(getLevel(99).id).toBe(12);
     expect(getWorld(0).name).toBe('Cyan Courtyard');
     expect(getWorld(99).name).toBe('Nova Core');
+  });
+
+  it('defines multi-wave rosters with bosses only on the final wave', () => {
+    LEVELS.forEach((level, index) => {
+      const isBoss = Boolean(level.bossName);
+      expect(level.waves, `level ${level.id} wave count`).toBe(isBoss ? 4 : 3);
+      const total = campaignEnemyTotal(index);
+      expect(total, `level ${level.id} total enemies`).toBeGreaterThanOrEqual(8);
+
+      for (let w = 0; w < level.waves; w++) {
+        const roster = getWaveRoster(index, w);
+        expect(roster.length, `level ${level.id} wave ${w + 1} size`).toBeGreaterThanOrEqual(2);
+        expect(roster.length, `level ${level.id} wave ${w + 1} size`).toBeLessThanOrEqual(5);
+        const hasBoss = roster.includes('boss');
+        expect(hasBoss, `level ${level.id} wave ${w + 1} boss placement`).toBe(
+          isBoss && w === level.waves - 1,
+        );
+        if (hasBoss) expect(roster[0]).toBe('boss');
+      }
+      if (isBoss) {
+        expect(getWaveRoster(index, 0)).not.toContain('boss');
+      }
+    });
+    // Later worlds field more enemies in total than the opening arena.
+    expect(campaignEnemyTotal(11)).toBeGreaterThan(campaignEnemyTotal(0));
+  });
+
+  it('plans escalating endless waves with a boss every fifth wave', () => {
+    expect(getEndlessRoster(1)).toEqual(['scout', 'scout']);
+    expect(getEndlessRoster(2)).toContain('heavy');
+    expect(getEndlessRoster(4)).toContain('bomber');
+    expect(getEndlessRoster(5)[0]).toBe('boss');
+    expect(getEndlessRoster(6)).not.toContain('boss');
+    for (let wave = 1; wave <= 30; wave++) {
+      const roster = getEndlessRoster(wave);
+      expect(roster.length).toBeGreaterThanOrEqual(2);
+      expect(roster.length).toBeLessThanOrEqual(6);
+      expect(roster.includes('boss')).toBe(wave % 5 === 0);
+    }
+    // Endless waves grow in size over time.
+    const size = (wave: number) => {
+      let n = 0;
+      for (let i = 1; i <= wave; i++) n += getEndlessRoster(i).length;
+      return n;
+    };
+    expect(size(8)).toBeGreaterThan(size(3));
   });
 });

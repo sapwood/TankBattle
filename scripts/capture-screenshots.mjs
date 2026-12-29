@@ -45,12 +45,12 @@ const shot = (page, name) => page.screenshot({ path: `${OUT_DIR}/${name}.png` })
 
   await page.locator('#btn-play').click();
   await skipCountdown(page);
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(850);
   await shot(page, 'desktop-gameplay');
 
   // Move and shoot for a livelier action frame.
   await page.keyboard.down('ArrowLeft');
-  await page.waitForTimeout(260);
+  await page.waitForTimeout(620);
   await page.keyboard.up('ArrowLeft');
   await page.keyboard.down('Space');
   await page.waitForTimeout(420);
@@ -65,13 +65,35 @@ const shot = (page, name) => page.screenshot({ path: `${OUT_DIR}/${name}.png` })
 
   await page.evaluate(() => window.__TANK_DEBUG__.startLevel(2));
   await skipCountdown(page);
-  await page.waitForTimeout(700);
+  for (let w = 1; w <= 3; w++) {
+    await page.evaluate(() => window.__TANK_DEBUG__.clearWave());
+    await page.evaluate(() => window.__TANK_DEBUG__.skipIntermission());
+  }
+  await page.waitForTimeout(1400);
   await shot(page, 'desktop-boss');
 
   await page.evaluate(() => window.__TANK_DEBUG__.winLevel());
   await page.locator('.screen[data-screen="result"]').waitFor({ state: 'visible' });
   await page.waitForTimeout(400);
   await shot(page, 'desktop-result-win');
+
+  // Endless Survival action frame on wave 2.
+  await page.goto(`${BASE_URL}/?debug=1`);
+  await waitForFonts(page);
+  await page.locator('#btn-endless').click();
+  await skipCountdown(page);
+  await page.waitForTimeout(1250);
+  await page.evaluate(() => window.__TANK_DEBUG__.clearWave());
+  await page.evaluate(() => window.__TANK_DEBUG__.skipIntermission());
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(900);
+  await page.keyboard.up('Space');
+  await shot(page, 'desktop-endless');
+
+  await page.evaluate(() => window.__TANK_DEBUG__.hurtPlayer(3));
+  await page.locator('.screen[data-screen="result"]').waitFor({ state: 'visible' });
+  await page.waitForTimeout(400);
+  await shot(page, 'desktop-result-endless');
 
   await context.close();
 }

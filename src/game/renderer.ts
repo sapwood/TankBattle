@@ -43,6 +43,14 @@ interface FloatText {
   size: number;
 }
 
+interface SpawnPortal {
+  x: number;
+  y: number;
+  kind: keyof typeof TANK_COLORS;
+  t: number;
+  duration: number;
+}
+
 const rgbCache = new Map<string, [number, number, number]>();
 const shadeCache = new Map<string, string>();
 
@@ -112,7 +120,10 @@ export class Renderer2D {
 
   private particles: Particle[] = [];
   private texts: FloatText[] = [];
+  private portals: SpawnPortal[] = [];
   private tankAngles = new Map<number, number>();
+  private exhaustAcc = 0;
+  private lastDrawTime = 0;
   private shake = 0;
   private flash = 0;
   private hurt = 0;
@@ -147,7 +158,10 @@ export class Renderer2D {
   reset(): void {
     this.particles = [];
     this.texts = [];
+    this.portals = [];
     this.tankAngles.clear();
+    this.exhaustAcc = 0;
+    this.lastDrawTime = this.time;
     this.shake = 0;
     this.flash = 0;
     this.hurt = 0;
@@ -508,6 +522,27 @@ export class Renderer2D {
         this.shake = Math.min(1, this.shake + 0.7);
         this.addText('ENRAGED!', e.x, e.y - 46, '#ffb0ff', 26, 1.2);
         break;
+      case 'enemySpawn': {
+        this.portals.push({ x: e.x, y: e.y, kind: e.kind, t: e.duration, duration: Math.max(0.1, e.duration) });
+        this.spawnRing(e.x, e.y, TANK_COLORS[e.kind], 6, 34, Math.min(0.45, e.duration), 2);
+        break;
+      }
+      case 'enemySpawned': {
+        const color = TANK_COLORS[e.kind];
+        this.spawnRing(e.x, e.y, color, e.kind === 'boss' ? 18 : 8, e.kind === 'boss' ? 90 : 52, 0.3, e.kind === 'boss' ? 5 : 3);
+        this.spawnSparks(e.x, e.y, color, e.kind === 'boss' ? 16 : 6, 40, 170, 0.3, 3);
+        break;
+      }
+      case 'waveClear': {
+        if (e.final) break;
+        const p = sim.player;
+        this.spawnRing(p.x, p.y, '#8dffb0', 10, 110, 0.45, 4);
+        this.spawnStars(p.x, p.y - 8, '#ffe066', 8);
+        break;
+      }
+      case 'waveStart':
+      case 'arenaChanged':
+        break;
       case 'levelWon':
         this.spawnConfetti();
         break;
@@ -701,6 +736,83 @@ export class Renderer2D {
       t.y += t.vy * dt;
     }
     this.texts = this.texts.filter((t) => t.life > 0);
+
+    for (const portal of this.portals) portal.t -= dt;
+    this.portals = this.portals.filter((portal) => portal.t > 0);
+  }
+
+  private drawPortals(ctx: CanvasRenderingContext2D): void {
+    for (const portal of this.portals) {
+      const color = TANK_COLORS[portal.kind];
+      const progress = Math.max(0, Math.min(1, 1 - portal.t / portal.duration));
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 18 + portal.x * 0.05);
+      const radius = 16 + progress * 16;
+      ctx.save();
+      ctx.translate(portal.x, portal.y);
+      ctx.globalCompositeOperation = 'lighter';
+      this.drawGlow(ctx, 0, 0, 46, color, 0.3 + progress * 0.35);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = rgba(color, 0.55 + progress * 0.4);
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 7]);
+      ctx.lineDashOffset = -this.time * 60;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * pulse, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = rgba(color, 0.9);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 5, -Math.PI / 2, -Math.PI / 2 + progress * TAU);
+      ctx.stroke();
+      // Downward chevrons mark the drop point.
+      ctx.strokeStyle = rgba('#ffffff', 0.75 * pulse);
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 2; i++) {
+        const y = -8 + i * 8 + (this.time * 26) % 8;
+        ctx.beginPath();
+        ctx.moveTo(-6, y);
+        ctx.lineTo(0, y + 6);
+        ctx.lineTo(6, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  private emitExhaust(sim: GameSim, dt: number): void {
+    this.exhaustAcc += dt;
+    const step = 0.065;
+    while (this.exhaustAcc >= step) {
+      this.exhaustAcc -= step;
+      for (const t of sim.tanks) {
+        if (!t.alive || t.vel < 36) continue;
+        const isPlayer = t.team === 'player';
+        const dx = DX[t.moveDir];
+        const dy = DY[t.moveDir];
+        const rx = t.x - dx * (t.radius - 2) + (Math.random() - 0.5) * 10;
+        const ry = t.y - dy * (t.radius - 2) + (Math.random() - 0.5) * 10;
+        const color = isPlayer ? '#7ee8ff' : TANK_COLORS[t.kind];
+        const l = 0.26 + Math.random() * 0.16;
+        this.push({
+          kind: 'smoke',
+          x: rx,
+          y: ry,
+          vx: -dx * 22 + (Math.random() - 0.5) * 18,
+          vy: -dy * 22 + (Math.random() - 0.5) * 18,
+          life: l,
+          maxLife: l,
+          size: isPlayer ? 5 + Math.random() * 3 : 7 + Math.random() * 4,
+          color,
+          rot: 0,
+          vr: 0,
+          gravity: 0,
+          drag: 0.25,
+          grow: 18,
+          width: 0,
+        });
+      }
+    }
   }
 
   // ----------------------------------------------------------------- draw
@@ -721,6 +833,9 @@ export class Renderer2D {
     }
 
     ctx.drawImage(this.getBackground(sim.level.world), 0, 0);
+    const frameDt = Math.max(0, Math.min(0.1, this.time - this.lastDrawTime));
+    this.lastDrawTime = this.time;
+    this.emitExhaust(sim, frameDt);
 
     const shakeAmp = this.reducedMotion || !this.screenShake ? 0 : this.shake * this.shake * 11;
     ctx.save();
@@ -732,6 +847,9 @@ export class Renderer2D {
     for (const w of sim.walls) {
       ctx.drawImage(this.getTile(sim.level.world, w.steel), w.x - 6, w.y - 6);
     }
+
+    // Wave spawn portals.
+    this.drawPortals(ctx);
 
     // Items.
     for (const item of sim.items) this.drawItem(ctx, item.x, item.y, item.kind, item.life, item.id);
@@ -1304,14 +1422,14 @@ export class Renderer2D {
 
   // --------------------------------------------------------------- banners
 
-  drawBanner(text: string, scale = 1, alpha = 1, color = '#8ff0ff'): void {
+  drawBanner(text: string, scale = 1, alpha = 1, color = '#8ff0ff', subtitle = ''): void {
     const ctx = this.ctx;
     const sx = this.canvas.width / VIEW_W;
     const sy = this.canvas.height / VIEW_H;
     ctx.setTransform(sx, 0, 0, sy, 0, 0);
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.translate(VIEW_W / 2, VIEW_H * 0.46);
+    ctx.translate(VIEW_W / 2, subtitle ? VIEW_H * 0.4 : VIEW_H * 0.46);
     ctx.scale(scale, scale);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1329,6 +1447,14 @@ export class Renderer2D {
     grad.addColorStop(1, shade(color, -0.25));
     ctx.fillStyle = grad;
     ctx.fillText(text, 0, 0);
+    if (subtitle) {
+      ctx.font = '700 24px Orbitron, "Arial Black", sans-serif';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(4,8,28,.92)';
+      ctx.strokeText(subtitle, 0, 72);
+      ctx.fillStyle = '#e8f7ff';
+      ctx.fillText(subtitle, 0, 72);
+    }
     ctx.restore();
   }
 }
