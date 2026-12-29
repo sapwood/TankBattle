@@ -1,0 +1,172 @@
+# 2D Track Plan, Decisions, and What Was Done
+
+This document records the plan for turning the original tank battle prototype into a publishable neon arcade game, what was implemented, and why each meaningful decision was made. The companion [PROFESSIONAL_CHECKLIST.md](PROFESSIONAL_CHECKLIST.md) lists every professional practice area and its status.
+
+## 1. Starting point: audit of the original prototype
+
+The starting repository contained a single `tank-battle.html` (~12 KB, 266 lines):
+
+- Raw Canvas rendering with one monolithic script and global variables.
+- Arrow-key movement and Space firing; no touch, gamepad, menus, or settings.
+- One localStorage key (`tankSave`) storing `{ level, best }`.
+- A clear-every-enemy loop, pink destructible bricks, power-ups (Triple, Rapid, Shield, Bomb), a boss every third level, and a simple 3-star calculation (`clear + no damage + under par`).
+- No build tooling, no tests, no version control, no audio design, no accessibility, and no responsive layout.
+
+It was a charming but fragile prototype: all rules, rendering, input, and UI were coupled, so improvements were risky and features could not be tested in isolation.
+
+## 2. Agreed direction
+
+From clarifying questions with the user:
+
+| Question | Decision |
+| --- | --- |
+| Direction | Polish the 2D game on `main`; branch later for a full 3D remake. |
+| 2D art style | Neon lights, friendly for kids. |
+| 3D art style | Recommended by me: stylized sci-fi arena. |
+| Platforms | Desktop + mobile as first-class experiences. |
+| Publishing | Production-ready build, docs, GitHub-ready static site, tags and release notes; no live deployment unless asked. |
+| Documentation | Document the plan, what was done, and why; use version control. |
+
+## 3. Goals, pillars, and non-goals
+
+**Goals**
+
+1. A complete, polished 2D game that a family can play on desktop or phone immediately.
+2. Professional engineering: typed, modular, tested, reproducible builds, CI, release artifacts.
+3. Clear documentation of the professional checklist, decisions, and verification.
+
+**Design pillars**
+
+1. **Always readable** — the player must instantly see themselves, enemies, bullets, walls, and telegraphs.
+2. **Fair** — every enemy attack is telegraphed; damage is forgiven by mercy invulnerability; loss is gentle.
+3. **Bouncy arcade feel** — muzzle flash, recoil, hitstop, shake, particles, sound, and countdown rhythm make every action satisfying.
+4. **Kid-friendly** — bright neon, friendly copy, no gore, no ads, no accounts, no data collection.
+5. **Instant play** — zero install, tiny download, works offline, one tap to start.
+
+**Non-goals for the 2D release**
+
+- Accounts, cloud saves, leaderboards, multiplayer, ads, purchases, or analytics.
+- Level editor or UGC.
+- Localization at launch.
+- Advanced physics beyond the grid-based arcade rules.
+
+## 4. Plan (phases) and outcomes
+
+| Phase | Plan | Outcome |
+| --- | --- | --- |
+| 0. Preserve | Initialize git, tag the original work, keep the prototype accessible. | `git init -b main`; baseline commit and tag `v1.0.0-original`; prototype moved to `legacy/tank-battle.html`. |
+| 1. Foundation | Set up Vite + strict TypeScript, tests, linting via typecheck, module boundaries. | Vite 8, TypeScript 7 strict, Vitest, Playwright, npm scripts, PWA plugin, Netlify config, CI workflow. |
+| 2. Architecture | Separate simulation, renderer, UI, input, audio, and save with typed boundaries. | `src/game/{simulation,renderer,input,audio,save,levels,constants,types}.ts`, `src/main.ts`, `src/ui.ts`, `src/styles.css`. |
+| 3. Gameplay | Rebuild and deepen the rules; add enemy classes, bosses, powers, combo, scoring, stars, safe save migration. | 12 levels / 4 worlds / 4 bosses; BFS chase AI; aimed telegraph shots; bomber mines; shield/invuln; 5 power-ups; combo multiplier; 3-star mastery; score bonuses. |
+| 4. Game feel | Add juice and audio synthesis. | Muzzle flash, recoil, hitstop, trauma shake, hit flashes, particles, floating text, bullet clash sparks, aim telegraphs, procedural music and SFX, ducking. |
+| 5. UI / UX | Build all screens, HUD, responsive layouts, onboarding. | Menu, Level Select, How to Play, Settings, Pause, Result, countdown, tutorial hint, boss bar, touch deck, focus trap, auto-pause. |
+| 6. Accessibility | Add input alternatives and comfort settings. | Keyboard + touch + gamepad, reduced-motion (setting + OS media query), screen-shake toggle, volumes, ARIA labels/live regions, 44 px+ targets. |
+| 7. Reliability | Version and sanitize saves; handle failures. | `neonTankArena.save.v2`, validation, legacy migration, reset confirm, fatal boot fallback. |
+| 8. PWA / delivery | Static build, installability, offline, security headers, CI. | Relative-base build, manifest + icons, service worker precache, offline E2E test, Netlify headers + CSP, GitHub Actions. |
+| 9. QA | Unit, E2E, and visual QA. | 27 unit tests, 8 applicable E2E passes across desktop/mobile, 14 screenshots reviewed, three visual findings fixed. |
+| 10. Docs and release | Document plan/checklist/testing/release; commit in logical steps; tag. | This doc set, README, changelog, release notes, credits, testing report; commits split by concern; tag `v2.0.0`. |
+| 11. 3D branch | Start a separate branch with a documented 3D plan and implement the remake. | `feat/3d-remake` (see [PLAN_3D.md](PLAN_3D.md) and the branch README/release notes). |
+
+## 5. Key decisions and why
+
+### 5.1 Vite + strict TypeScript, not Phaser (for 2D)
+
+The studio default for 2D browser games is Phaser, which is excellent for sprite/tilemap-heavy games. I deliberately chose **Vite + strict TypeScript + raw Canvas 2D** here because:
+
+- The prototype was already raw canvas and the game is geometric/neon, not sprite- or tilemap-driven; a full engine would add ~200–300 KB+ gzipped runtime for features we would not use.
+- The final JS is **24.4 kB gzip**, so the game loads instantly on modest phones and school/home Wi-Fi.
+- A custom renderer gives exact control over neon glows, cached layers, DPR handling, and game-feel effects.
+- The simulation/renderer split gives the same architectural discipline an engine would, without engine lock-in.
+- The 3D track then uses Three.js on its own branch, where an engine-level abstraction is genuinely needed.
+
+Trade-off: we own more code and must keep it disciplined; this was offset with strict typing, unit tests, and clear module boundaries.
+
+### 5.2 Canvas for the playfield, DOM for the UI
+
+- **Why:** DOM buttons/menus are accessible, focusable, screen-reader friendly, locally styled, and responsive without duplicating a UI toolkit inside Canvas. Text stays crisp at any zoom. The Canvas stays purely about the arena and effects.
+- **Trade-off:** Two visual layers to coordinate (stage sizing, overlays, touch deck). This is handled with CSS variables, `ResizeObserver`, and a simple app state machine.
+- **Rejected:** all-Canvas UI (hurts accessibility and maintenance) and a framework UI (unnecessary weight for a few screens).
+
+### 5.3 Procedural neon art on Canvas
+
+- **Why:** Neon geometric tanks, walls, glows, and particles can be drawn crisply at any DPR with zero asset pipeline, zero image loading, zero licensing risk, and a tiny precache. The friendly toy-neon look comes from consistent shapes, bright cyan/yellow/pink palettes, and glow layering.
+- **Trade-off:** No hand-painted character richness; adding expressive characters would need a sprite pipeline later. For this game's toy-tank fantasy, procedural art is sufficient and visually cohesive.
+- **Result:** All rendered art is code, and the 3D branch gets an intentional contrast ("stylized sci-fi arena").
+
+### 5.4 Fully procedural Web Audio music and SFX
+
+- **Why:** No audio downloads, no sample licensing, small footprint, and sound can react precisely to simulation events (pitch-scaled shots, combo chimes, ducking on boss enrage).
+- **Trade-off:** Synthesized tones have a limited palette; a human listening pass on real speakers/phones is still required before a wide launch. Noted as partial in the checklist.
+- **Rejected:** Shipping MP3/OGG assets in the first pass (adds weight and licensing decisions without being needed for the arcade style).
+
+### 5.5 Simulation owns rules; renderer/UI/audio only observe
+
+- **Why:** Makes the game deterministic and testable (injectable RNG), keeps `GameSim` free of DOM/Canvas, and lets the 3D branch reuse rules and content instead of rewriting gameplay. Feedback flows through a typed `SimEvent` union.
+- **Evidence:** `tests/simulation.test.ts` drives rules without a browser; `renderer.ts` and `audio.ts` consume the same events for effects.
+
+### 5.6 Authored content over procedural levels
+
+- **Why:** Twelve hand-authored maps across four worlds give a controlled difficulty curve and memorable pacing (bosses at levels 3, 6, 9, 12). Maps are readable 16×9 character grids and are validated by unit tests (dimensions, markers, walls, player/enemy counts).
+- **Trade-off:** New content requires a code edit and a release; acceptable for the initial scope, and the data shape is already editor-friendly.
+
+### 5.7 Kid-friendly fairness and feedback
+
+- **Telegraphed enemy shots** (dotted aim line, 0.3 s normal / 0.45 s boss) mean no off-screen-feeling deaths; this is the single most important fairness choice.
+- **Mercy invulnerability** (2.0 s at level start, 1.8 s after a hit) lets kids recover without a death spiral.
+- **Soft failure copy** ("Tank Needs a Tune-Up") and instant Try Again reduce frustration.
+- **3-star mastery** (clear, no damage, under par) gives replay depth without blocking progress; any win unlocks the next level.
+- **Brick drop caps and low-health bias** keep power-ups exciting but not spammy and lend a subtle helping hand when a child is down to one heart.
+
+### 5.8 Save schema v2 with sanitization and migration
+
+- **Why:** Aligns with the user's preference for data correctness and recoverability. `sanitizeSave` clamps every field so corrupted/old data cannot crash the game; `migrateLegacySave` imports the original `tankSave` (`{level, best}`) into the new star/best-score structure; reset only clears progress and preserves settings.
+- **Storage:** `localStorage` only — no backend, no accounts, no privacy exposure.
+
+### 5.9 Fonts, PWA, and hosting
+
+- **Self-hosted fonts:** `@fontsource/fredoka` + `@fontsource/orbitron` bundled at build time; no font CDN, no privacy leak, works offline. Initial imports pulled all language subsets (large CSS + Hebrew files); switched to `latin-*.css` imports, cutting CSS from ~57 KB to ~29 KB and removing the extra subset files.
+- **PWA:** installable, standalone, offline via precached shell. Offline boot is verified by a Playwright test that disables the network and reloads.
+- **Relative base (`./`):** `dist/` can be hosted at a domain root or a sub-path (GitHub Pages, Netlify, Cloudflare, S3).
+- **Icons:** generated by `scripts/generate-icons.mjs` with `sharp` so the icon set is reproducible rather than hand-made binaries.
+
+### 5.10 Input model
+
+- One `InputManager` maps keyboard (Arrows/WASD + Space/J, Esc/P), gamepad (stick/D-pad + A/RT + Start), and touch (Pointer Events on joystick/FIRE) to the same `{dir, fire}` + pause action.
+- Touch pointers are tracked in a `Set` and captured per pointer, so a child can hold FIRE with one thumb and steer with the other simultaneously; synthetic pointer events in E2E verified the mapping.
+- Keyboard handlers ignore events from text inputs and events already handled (`defaultPrevented`) by the UI, which fixed a pause/resume toggle conflict found during design review.
+
+### 5.11 Testing strategy
+
+- **Unit tests (Vitest, node environment):** rules, levels, save logic — fast and deterministic.
+- **E2E tests (Playwright):** built production preview, desktop and mobile emulation, real keyboard and pointer events, layout geometry assertions, and offline PWA relaunch.
+- **Debug hook `?debug=1`:** a gated `window.__TANK_DEBUG__` lets tests start a level, win, take damage, and snapshot state without exposing anything in normal play; avoids brittle pixel-clicking for progression flows.
+- **Local vs CI browser:** CI uses Playwright Chromium; locally the config uses installed Chrome unless `CI` is set, with `PLAYWRIGHT_CHANNEL=chrome` as an explicit override (the sandbox shell exports `CI=true`, which would otherwise request Chromium).
+- **Visual QA:** a scripted capture pass produced screenshots at desktop and mobile sizes; reviewing them caught the tank-art rotation offset (fixed in `renderer.ts`), a tutorial hint covering the player (moved to top), and top-heavy portrait framing (centered).
+
+### 5.12 Version control and release
+
+- Baseline was tagged before any rewrite; the prototype was preserved under `legacy/`.
+- Work was committed by concern: legacy move, game feature, tests/CI/QA assets, docs, release.
+- `main` holds the verified 2D release (`v2.0.0`); the 3D remake is isolated on `feat/3d-remake` so the tested 2D game is never destabilized.
+- No remote was configured and nothing was deployed, matching the agreed scope.
+
+## 6. What was built (summary)
+
+- **Game rules:** 4-direction movement, held fire, 3 enemy classes + bosses, BFS chase AI, aim telegraphs, bricks/steel, power-ups, mines, bullet cancels, combo multiplier, score/time/no-damage bonuses, 3-star rating, 12 levels across 4 worlds, sequential unlocks, 36 total stars.
+- **Presentation:** procedural neon Canvas renderer with cached layers, DPR cap, particles (capped), screen shake, hitstop, banners, boss bar, responsive HUD.
+- **Flow and UX:** menu, level select, how-to, settings, pause, win/loss results, countdown, tutorial hint, auto-pause, touch deck (portrait below stage, landscape overlay), focus trapping, settings persistence, reset-progress guard.
+- **Audio:** synthesized 4-bar music loop and a full SFX suite with buses and ducking.
+- **Platform:** PWA with auto-update service worker, manifest, icons, offline test, Netlify headers + CSP, GitHub Actions CI, portable static build.
+- **Docs and QA:** unit + E2E suites, screenshot evidence, testing report, this plan, checklist, README, changelog, release notes, credits.
+
+## 7. Verification and known limitations
+
+See [TESTING.md](TESTING.md) and [releases/v2.0.0.md](releases/v2.0.0.md) for full results. In short: typecheck clean, 27/27 unit tests pass, 8/8 applicable E2E tests pass, production build verified, offline PWA verified, visual QA completed.
+
+Known limitations (also disclosed in README): Chrome-only automation and emulation (no physical iOS/Android/Safari/Firefox runs), no automated gamepad hardware test, no formal audio listening/loudness pass, no screen-reader-playable core loop, no localization, and no remote deployment.
+
+## 8. Next steps
+
+1. Test the 3D remake on `feat/3d-remake`.
+2. Before a public store launch: human audio pass, physical device matrix, axe accessibility audit, privacy policy page, trademark check, and a deliberate license choice.
+3. Optional live-ops additions if desired later: privacy-first analytics, cloud saves, more worlds/levels via the existing data format.

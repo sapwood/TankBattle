@@ -5,6 +5,9 @@
   "description": "Tank Battle: Neon Arena — a friendly neon tank arcade adventure for kids and families. Production-ready PWA with desktop and mobile controls.",
   "type": "module",
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
