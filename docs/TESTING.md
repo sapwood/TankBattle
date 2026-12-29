@@ -1,4 +1,6 @@
-# Testing and QA Report
+# Testing and QA Report — 3D Remake (`feat/3d-remake`)
+
+> This report reflects the **3D branch (`v3.0.0-beta.1`)**. The 2D release's report (v2.0.0) is on `main`; the shared unit and UI/E2E coverage is identical plus the 3D-specific tests listed below.
 
 ## How to run
 
@@ -11,122 +13,148 @@ npm run test:e2e     # Playwright against the production build via `npm run prev
 
 Notes:
 
-- On a developer machine with Chrome installed, Playwright uses the system Chrome (`channel: 'chrome'`). In CI it uses Playwright Chromium. If your shell exports `CI=true` locally and you want system Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` (PowerShell: `$env:PLAYWRIGHT_CHANNEL='chrome'; npm run test:e2e`).
-- The Playwright config starts a preview server on `http://127.0.0.1:4173` automatically (reusing one if already running).
-- Regenerate the documentation screenshots after UI changes:
+- On a developer machine with Chrome installed, Playwright uses system Chrome (`channel: 'chrome'`). In CI it uses Playwright Chromium. If your shell exports `CI=true` locally and you want system Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` (PowerShell: `$env:PLAYWRIGHT_CHANNEL='chrome'; npm run test:e2e`).
+- The Playwright config starts `npm run preview -- --port 4173 --strictPort` automatically (reusing one if already running).
+- Headless Chrome renders WebGL through SwiftShader in this environment; the tests validate correctness and visual output, not real-GPU frame rate.
+- Regenerate documentation screenshots after UI/rendering changes:
 
 ```bash
 npm run build
-npm run preview -- --port 4173 --strictPort   # in one terminal
-node scripts/capture-screenshots.mjs          # in another
+npm run preview -- --port 4173 --strictPort   # one terminal
+node scripts/capture-screenshots.mjs          # another
 ```
 
 ## Test strategy
 
 | Layer | Tool | Scope | Why |
 | --- | --- | --- | --- |
-| Static | `tsc --noEmit` | All app and test code | Catch type/nullability/strictness issues before anything runs. |
-| Unit | Vitest (node) | Levels data, save/migration/sanitization, simulation rules | Fast, deterministic verification of rules with an injectable RNG; no browser needed because `GameSim` is decoupled from rendering. |
-| End-to-end | Playwright | Built production bundle in real Chrome, desktop (1366×768) and mobile (390×844, DPR 2, touch, `isMobile`) | Verify the real loop: input mapping, UI state machine, persistence, layout geometry, touch pointer events, and PWA offline behavior. |
-| Visual QA | Playwright screenshot script + manual review | All screens on desktop and mobile portrait/landscape | Automated assertions do not catch visual issues like rotated art or overlap; screenshots do. |
+| Static | `tsc --noEmit` | App and test code | Catch strictness/type errors before running. |
+| Unit | Vitest (node) | Levels data, save/migration/sanitization, simulation rules | Rules are shared with the 2D game and are render-agnostic; fast deterministic checks with an injectable RNG. |
+| End-to-end | Playwright | Production bundle in Chrome, desktop (1366×768) and mobile (390×844, DPR 2, touch, `isMobile`) | Verify real gameplay loops, UI state machine, persistence, layout geometry, touch events, PWA offline relaunch, and 3D/WebGL behavior. |
+| Visual QA | Playwright screenshot script + manual review | Menu, levels, how-to, settings, gameplay, action, boss, four worlds, result, pause, mobile portrait/landscape | Automated assertions cannot judge camera framing, lighting, bloom balance, or 3D readability; screenshots can. |
 
-### Debug hook
-
-Append `?debug=1` to the URL to expose `window.__TANK_DEBUG__`:
+### Debug hook (`?debug=1`)
 
 | Method | Effect |
 | --- | --- |
 | `snapshot()` | Returns `{state, screen, level, phase, score, hp, playerX, playerY, playerDir, bullets, enemies, kills, elapsed, countdown, ending, stars, combo}`. |
 | `startLevel(index)` | Immediately starts a 0-based level (bypasses unlock for QA). |
 | `winLevel()` | Defeats all remaining enemies through the normal simulation win path. |
-| `hurtPlayer(amount)` | Applies damage through the normal player-hit path (mercy invulnerability is reset per call). |
+| `hurtPlayer(amount)` | Applies damage through the normal player-hit path. |
 | `skipCountdown()` | Ends the intro countdown so tests can act immediately. |
+| `webgl()` *(3D branch)* | Returns `{renderer:'three', calls, triangles, geometries, textures, dpr, contextLost, lowPower}`. `renderer.info` is reset once per frame with auto-reset off, so counts include the scene and post-processing passes. |
 
-The hook is not created without the query flag. Tests still use real keyboard and pointer input for movement, firing, pausing, and touch controls; debug methods are used only for deterministic progression and damage setup.
+The hook is not created without the query flag. Tests use real keyboard and pointer/touch input; debug methods only set up deterministic progression and damage.
 
 ## Automated test inventory
 
-### Unit tests — 27/27 passing
+### Unit tests — 27/27 passing (shared, unchanged)
 
-- `tests/levels.test.ts` (6): 12 sequential levels across 4 worlds; every map is 16×9 with valid characters and exactly one player spawn; bosses appear on every third level with names and other levels are boss-free; every level has at least one enemy and challenge climbs; every enemy spawn is reachable from the player through the cell grid; level/world lookups clamp safely.
-- `tests/save.test.ts` (7): defaults when storage is empty or unavailable; survives corrupt JSON and clamps out-of-range values; migrates the original prototype `tankSave` format; records wins, bests, and unlocks while ignoring losses; persists and reloads the full save; reset clears progress while keeping settings; settings are sanitized independently.
-- `tests/simulation.test.ts` (14): builds the arena from level data; player movement with lane assist and arena-edge clamping; fires immediately, respects cooldown, and rapid fire shortens it; applies triple shot, rapid fire, shield, life, and bomb pickups; destroys breakable walls, scores, and drops power-ups; shields block hits and mercy invulnerability applies after damage; enemy shots are telegraphed with an aim phase before firing; bombers drop armed mines with a visible fuse; combo multipliers, star ratings, and bonuses; combo resets after the window expires; loss ends the run when hearts reach zero; scaled bosses and mega bombs chip them down in phases; all four directions work and input is rejected after the level ends; active enemy bullets are capped and heavy armor values hold.
+- `tests/levels.test.ts` (6): 12 sequential levels across 4 worlds; every map is 16×9 with valid characters and exactly one player spawn; bosses on every third level with names and no bosses elsewhere; enemy counts and climbing challenge; every enemy spawn reachable from the player through the grid; safe clamping lookups.
+- `tests/save.test.ts` (7): defaults when storage is empty/unavailable; survives corrupt JSON and clamps out-of-range values; migrates original `tankSave`; records wins/bests/unlocks and ignores losses; persists and reloads the full save; reset clears progress while keeping settings; settings sanitized independently.
+- `tests/simulation.test.ts` (14): arena construction; movement/lane assist/edges; firing and cooldown plus Rapid Fire; all five power-ups; brick destruction, scoring, and power-up drops; shield and mercy invulnerability; enemy aim telegraph before firing; bomber mines with visible fuse; combo multipliers, star ratings, and bonuses; combo window reset; loss at zero hearts; scaled bosses and Mega Bomb phases; all four directions and input rejection after level end; enemy bullet cap and heavy armor values.
 
-### End-to-end tests — 16 definitions, 8 applicable passing, 8 intentional platform skips
+### End-to-end tests — 20 definitions, 10 applicable passing, 10 intentional platform skips
 
-Playwright runs the same spec file under `desktop-chrome` and `mobile-chrome`; tests that do not apply to a platform skip themselves (for example, desktop input tests skip on mobile and mobile layout tests skip on desktop). All definitions below are passing on their applicable platform(s):
+The same spec runs under `desktop-chrome` and `mobile-chrome`; non-applicable tests skip themselves. All definitions pass on their applicable platform(s):
 
-1. **Desktop — menu, play, move, fire, pause, resume.** Start from menu, verify countdown, real `ArrowLeft` hold moves and turns the tank, real `Space` hold creates bullets, tutorial hint disappears on input, `Escape` pauses (simulation freezes), `Escape` resumes, `P` pauses, Resume button resumes; no page or console errors.
-2. **Desktop — win flow unlocks the next level and saves stars.** Debug win through the real win path; result card appears with 3 stars and "Next: Level 2"; localStorage has `stars['1'] = 3`, `unlockedLevel = 1`, high score; Next starts Level 2 with 3 hearts and countdown; winning again and opening Level Select shows 12 cards, 3 unlocked, boss badge on Level 3, Level 4 disabled, 6/36 stars; back to menu shows Continue / Level 3 / 6/36 stars.
-3. **Desktop — loss flow offers a friendly retry.** Three hits through the normal damage path; result shows "Tank Needs a Tune-Up", "Out of Hearts", Try Again, lost styling, hidden stars; Try Again restarts Level 1 with 3 hearts in playing phase.
-4. **Desktop — boss level shows its health bar and HUD state.** Start Level 3; level label is "Level 3 · Captain Glitch"; boss bar visible with name CAPTAIN GLITCH and progressbar `aria-valuenow="100"`.
-5. **Desktop — how-to, level select, settings persistence, mute, and reset.** How-to opens/closes with Escape; level select shows 1 unlocked and 11 locked; settings change music off, shake off, music volume 35, reload, values persist in UI and storage; back destination label correct; HUD mute toggles both buses and persists; after a win, pause → settings → reset progress requires two presses, shows "Progress cleared", preserves settings, and menu returns to Start Adventure / 0 of 36 stars.
-6. **Desktop — PWA service worker controls the page and the game boots offline.** Loads the app, waits for `navigator.serviceWorker.ready` and a controller, disables the network, reloads, confirms the menu renders and Play starts a level offline.
-7. **Mobile portrait — controls sit below the stage and drive the tank.** `body.is-touch` applied; menu has no horizontal overflow and Play is in viewport; touch deck visible; joystick ≥110 px and FIRE ≥84 px; both sit below the stage and within the viewport; synthetic touch `pointerdown` on the joystick moves the tank right; touch `pointerdown` on FIRE creates a bullet; pointer-up stops input; pause and resume work via real `tap()`; no horizontal overflow while playing.
-8. **Mobile landscape — stage fits the viewport and controls overlay the corners.** 844×390 viewport: HUD ≤50 px, stage fits fully in the viewport, joystick sits in the lower half of the stage, FIRE stays inside the stage bottom-right, no horizontal overflow.
+**Inherited UI/gameplay coverage (8 pass on their platform, same assertions as 2D):**
 
-## Verification results (v2.0.0)
+1. **Desktop — menu, play, move, fire, pause, resume.** Real `ArrowLeft`/`Space` input, tutorial hint dismiss, `Escape` pause/resume freeze, `P` pause, Resume button; zero page/console errors.
+2. **Desktop — win flow unlocks next level and saves stars.** 3 stars, "Next: Level 2", localStorage stars/unlock/high score, Level 2 start, second win → level select 12 cards, 3 unlocked, boss badge, 6/36 stars, menu Continue state.
+3. **Desktop — loss flow and retry.** Friendly lost card, Try Again restarts Level 1 with 3 hearts.
+4. **Desktop — boss HUD.** Level 3 label, CAPTAIN GLITCH bar with `aria-valuenow="100"`.
+5. **Desktop — how-to, level select, settings persistence, mute, reset.** Music/shake/volume persist across reload; HUD mute toggles both buses and persists; reset requires two presses, keeps settings, clears progress.
+6. **Desktop — offline PWA relaunch.** Service worker controller installed, network disabled, reload renders menu and Play starts a level.
+7. **Mobile portrait — touch layout + joystick/FIRE.** Controls below stage, no overflow, joystick moves tank right, FIRE creates bullets, pause/resume via real taps.
+8. **Mobile landscape — fit and overlay controls.** HUD ≤ 50 px, stage within 844×390, joystick lower half, FIRE inside stage bottom-right, no overflow.
+
+**New 3D-specific coverage (2 pass, 2 skip):**
+
+9. **Desktop 3D — Three.js renders the arena and recovers from WebGL context loss.** Plays Level 1, waits 350 ms, asserts `webgl()` reports `renderer:'three'`, `contextLost:false`, `calls > 15`, `triangles > 500`, `dpr ≤ 2`, overlay hidden, canvas visible, `.fx-layer` and `.three-banner` attached. Then triggers **real** context loss via `WEBGL_lose_context.loseContext()`: overlay visible and `contextLost:true`; calls `restoreContext()` (after 300 ms): overlay hides within 6 s, diagnostics show `contextLost:false` and `calls > 10`; finally holds `ArrowRight` and confirms the tank still moves (rebuild succeeded). Console filter ignores expected "WebGL context" notices; any other error fails.
+10. **Mobile 3D — touch controls drive the 3D game with a lightweight WebGL profile.** Starts Level 1, asserts `renderer:'three'`, `calls > 10`, `triangles > 400`, `lowPower:true`, `dpr ≤ 1.5`; drags the joystick via touch pointer events and confirms player X increases; holds FIRE via touch pointer events and confirms a bullet exists; zero console/page errors.
+
+## Verification results (`v3.0.0-beta.1`)
 
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` | Pass |
 | `npm test` | 27 passed / 0 failed |
-| `npm run build` | Pass — JS 77.14 kB (24.44 kB gzip), CSS 29.33 kB (7.30 kB gzip), HTML 22.18 kB (5.05 kB gzip), 6 latin WOFF2 fonts, PWA 19 precache entries / 341.92 KiB |
-| `npm run test:e2e` | 8 passed / 0 failed / 8 skipped (platform) |
-| Offline relaunch (in E2E) | Pass with `context.setOffline(true)` |
-| `npm audit --omit=dev` | 0 production vulnerabilities |
-| Visual QA | 14 screenshots captured and reviewed |
+| `npm run build` | Pass — JS 668.53 kB (171.13 kB gzip, includes Three.js + bloom addons), CSS 30.43 kB (7.58 kB gzip), HTML 22.18 kB (5.05 kB gzip), 6 latin WOFF2 fonts, PWA 19 precache entries / 920.52 KiB |
+| `npm run test:e2e` | 10 passed / 0 failed / 10 skipped (platform) |
+| Offline relaunch (E2E) | Pass with `context.setOffline(true)` |
+| Real WebGL context loss/restore (E2E) | Pass — overlay shown, restore hides it, scene redraws, input works |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| Visual QA | 17 screenshots captured and reviewed |
 
-## Visual QA findings and fixes
+### Measured WebGL scene stats (headless Chrome, Level 1)
 
-Screenshots were captured at desktop 1366×768, mobile portrait 390×844 @2x, and mobile landscape 844×390 @2x, then reviewed. Findings:
+| | Desktop (1366×768) | Mobile (390×844, DPR 2 capped 1.5) |
+| --- | --- | --- |
+| Canvas buffer | 1166×656 @ DPR 1 | 585×328 @ DPR 1.5 |
+| Draw calls | 172 (includes bloom/composite/output passes) | 158 (direct rendering) |
+| Triangles | 3,592 | 3,578 |
+| Geometries / textures | 29 / 19 | 28 / 6 |
+| `lowPower` flag / bloom | false / on | true / off |
 
-1. **Tank artwork rotated 90° (fixed).** In the first captures all tanks appeared to face left regardless of movement because the tank sprite points up at rotation 0 while `dirAngle` gives the movement-vector angle. Added a quarter-turn offset to the tank rotation target in `src/game/renderer.ts`; re-captured screenshots confirm player faces up at spawn and enemies face their travel direction.
-2. **Tutorial hint covered the player on desktop (fixed).** The hint sat at bottom-center directly over the spawning player tank. Moved it to top-center in `src/styles.css`; it still auto-dismisses on first input and no longer obscures the player.
-3. **Portrait gameplay was top-heavy (fixed).** HUD + stage + touch deck clustered at the top of tall phones. Centered the frame vertically for portrait touch layouts; E2E layout assertions still pass.
-4. **Pause Esc could double-toggle (found in design review, fixed).** Resuming via Esc in the UI layer let the same keydown reach the gameplay input layer and re-pause. Gameplay input now ignores `defaultPrevented` events and `P` also resumes from pause; covered by the desktop pause/resume E2E test.
-5. **Font payload was oversized (optimized).** Default `@fontsource` imports pulled all language subsets (including Hebrew) and ~57 KB CSS. Switched to `latin-*.css` imports: CSS dropped to ~29 KB and only 6 latin WOFF2 files ship.
+## Visual QA findings and fixes (3D pass)
 
-### Screenshot evidence
+Screenshots were captured at desktop 1366×768, mobile portrait 390×844 @2x, and mobile landscape 844×390 @2x, plus world-tour frames for Magenta Mile, Emerald Circuit, and Nova Core.
+
+1. **Camera framing bug (fixed).** The initial camera constants came from a faulty projection calculation and rendered only the central ~55% of the arena, pushing tanks off-screen. Recomputed bounds with verified projection math and searched for the best fit: camera `(0, 47.5, 15.5)`, target `(0, 0, -1)`, FOV `36.5°`. Full arena now fits with readable perspective; re-captured all gameplay shots.
+2. **Bloom overexposure (fixed).** With bloom active, the original settings + emissive values blew out the rim, floor, and player tank to near-white. Reduced bloom to strength 0.32 / radius 0.45 / threshold 0.86 and lowered rim, hull, trim, and brick emissive intensities. Re-captured and confirmed saturated cyan/yellow/purple tanks, readable floor/grid, and accent-only glow.
+3. **Low-power misclassification (fixed).** `screen.height < 800` marked ordinary laptops/headless desktops as low-power, silently disabling bloom; screenshots looked identical before/after bloom changes. Detection now uses `pointer: coarse` or ≤ 2 logical cores, and E2E asserts desktop `lowPower:false` (implicitly via bloom calls) and mobile `lowPower:true`.
+4. **Diagnostics reported one draw call with post-processing (fixed).** `renderer.info` reset between composer passes, so `webgl().calls` showed 1 (the output pass quad). Set `info.autoReset = false` and reset once per frame before rendering; diagnostics now report 172 calls desktop / 158 mobile.
+5. **Readability polish (fixed iteratively).** Enlarged bullet bolts/halos, made floor matte (roughness 0.6, metalness 0.24) for stronger grid/shadow contrast, darkened/saturated hull materials, added a glowing inlay to brick crates so they read as kid-friendly energy crates, and tuned tank scale (boss 1.45×).
+6. **Inherited fixes from 2D** (tank orientation, tutorial hint position, portrait centering, pause key conflict) were already resolved on `main` and remain verified by the inherited E2E assertions.
+
+### Screenshot evidence (17 files in `docs/screenshots/`)
 
 | File | What it shows |
 | --- | --- |
-| `docs/screenshots/desktop-menu.png` | Title/menu, primary CTA, progress summary |
-| `docs/screenshots/desktop-levels.png` | Level select with worlds, stars, boss badges, locks |
-| `docs/screenshots/desktop-howto.png` | Controls, powers, star rules, enemy guide |
-| `docs/screenshots/desktop-settings.png` | Audio, comfort, reset controls |
-| `docs/screenshots/desktop-gameplay.png` | Level 1 spawn with hint (post-fix top placement, tank facing up) |
-| `docs/screenshots/desktop-action.png` | Moving/firing frame with bullets and particles |
-| `docs/screenshots/desktop-boss.png` | Boss arena, boss health bar, steel blocks |
-| `docs/screenshots/desktop-pause.png` | Pause overlay |
-| `docs/screenshots/desktop-result-win.png` | 3-star win card with stats and bonuses |
-| `docs/screenshots/mobile-menu.png` | Portrait menu |
-| `docs/screenshots/mobile-levels.png` | Portrait level select |
-| `docs/screenshots/mobile-gameplay.png` | Portrait gameplay: HUD, centered stage, touch deck below |
-| `docs/screenshots/mobile-pause.png` | Portrait pause overlay |
-| `docs/screenshots/mobile-landscape-gameplay.png` | Landscape gameplay with corner overlay controls |
+| `desktop-menu.png` | Menu over blurred 3D attract scene |
+| `desktop-levels.png` | Level select with worlds, stars, boss badges, locks |
+| `desktop-howto.png` | Controls, powers, star rules, enemy guide |
+| `desktop-settings.png` | Audio, comfort, reset controls |
+| `desktop-gameplay.png` | Level 1 spawn, full arena, hint in top backdrop |
+| `desktop-action.png` | Moving/firing frame with bullets and FX |
+| `desktop-boss.png` | Boss arena, larger boss model, boss bar |
+| `desktop-world-magenta.png` | Magenta Mile palette and arena layout |
+| `desktop-world-emerald.png` | Emerald Circuit palette and enemies |
+| `desktop-world-nova.png` | Nova Core palette and boss arena |
+| `desktop-pause.png` | Pause overlay over 3D scene |
+| `desktop-result-win.png` | 3-star win card over 3D scene |
+| `mobile-menu.png` | Portrait menu |
+| `mobile-levels.png` | Portrait level select |
+| `mobile-gameplay.png` | Portrait 3D gameplay, centered stage, touch deck below |
+| `mobile-pause.png` | Portrait pause overlay |
+| `mobile-landscape-gameplay.png` | Landscape 3D gameplay with corner overlay controls |
 
 ## Manual test matrix (reviewed)
 
 | Area | Desktop | Mobile emulation |
 | --- | --- | --- |
-| Boot → menu → play → countdown → gameplay | ✅ | ✅ |
-| Move, fire, pause/resume, restart, quit | ✅ | ✅ (pause via tap; movement via pointer events) |
-| Win → stars → next level | ✅ | Covered by shared UI/logic and desktop E2E |
-| Loss → Try Again | ✅ | Covered by shared UI/logic |
-| Level select locks/unlocks/boss badge | ✅ | ✅ (screenshot) |
-| How to Play / Settings / persistence across reload | ✅ | ✅ (screenshot) |
-| Reset progress double-confirm | ✅ | Covered by shared UI logic |
-| Mute toggle | ✅ | Shared HUD |
-| Responsive fit / overflow | ✅ 1366×768 + CSS breakpoints | ✅ 390×844 and 844×390 geometry assertions |
-| Offline boot after service worker install | ✅ | Same service worker |
-| Reduced motion / screen-shake off | ✅ CSS + canvas flags | ✅ CSS + canvas flags |
+| Boot → menu → play → countdown → 3D gameplay | ✅ | ✅ |
+| Move, fire, pause/resume, restart, quit | ✅ | ✅ (pause via tap; movement via touch pointer events) |
+| Win → stars → next level / Level Select | ✅ | Shared UI/logic (desktop E2E + screenshots) |
+| Loss → Try Again | ✅ | Shared UI/logic |
+| Boss arena + boss bar + enrage visuals | ✅ (screenshots) | Shared renderer |
+| All four world palettes | ✅ (screenshots) | Shared renderer |
+| Settings persistence, mute, reset progress | ✅ | Shared UI |
+| Touch joystick + FIRE in 3D | n/a | ✅ (E2E) |
+| Portrait/landscape fit, no overflow | ✅ 1366×768 | ✅ 390×844, 844×390 |
+| WebGL context loss/restore | ✅ (real extension E2E) | Same path |
+| Offline PWA relaunch | ✅ (E2E) | Same service worker |
+| Reduced motion / screen-shake off | ✅ (flags applied to camera shake, particle counts, CSS) | ✅ |
+| WebGL fatal fallback | Code path only (Thrown error → `showFatal` message); hard to force real driver failure in headless | Same |
 
 ## Not covered / residual risks
 
-- **Real-device testing:** iOS Safari, Android Chrome on physical hardware, Firefox, and desktop Safari were not run here. Risk: touch CSS behavior, audio unlock quirks, and PWA install prompts vary by browser/OS.
-- **Audio quality:** automation confirms the audio code runs without errors but cannot judge loudness or pleasantness; do a human pass on laptop and phone speakers.
-- **Gamepad hardware:** the Gamepad API path is implemented and typechecked, but no automated or manual hardware test was run.
-- **Accessibility tooling:** no axe-core scan or screen-reader session was run; keyboard-only, focus trap, ARIA, and reduced motion were implemented and spot-checked.
-- **Long sessions / low-end performance:** no extended memory soak or DevTools trace on low-end Android was run.
-- **Balance:** level pacing was designed and unit-checked, but no wide playtest with actual children; expect tuning after real playtesting.
+- **Real GPU/device testing:** all automation ran in Chrome with SwiftShader WebGL. Frame rate, thermal behavior, and battery on physical phones/laptops are unmeasured; 158–172 draw calls may need instancing/merging on low-end devices.
+- **Browser matrix:** Safari/iOS Safari, Firefox, and desktop Safari were not run. WebGL2 context-restore behavior and PWA install prompts vary by browser.
+- **Bloom off on mobile:** mobile visuals rely on emissive materials + additive sprites only; screenshots for mobile confirm readability but are not directly comparable to desktop glow.
+- **Audio quality:** synthesis code runs without errors, but no human listening/loudness pass was done.
+- **Gamepad hardware:** Gamepad API path is shared/typechecked, not hardware-tested.
+- **Accessibility tooling:** no axe-core scan or screen-reader session; Canvas/WebGL gameplay is not screen-reader playable.
+- **Balance:** no playtest with children yet; design/tuning may change after real sessions.
+- **Context loss edge cases:** restoration is verified via the standard extension; exotic driver failures may still require a reload (overlay tells the user graphics are paused/restoring).

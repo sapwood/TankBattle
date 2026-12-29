@@ -2,6 +2,37 @@
 
 All notable changes to Tank Battle: Neon Arena are documented here. Versions follow semantic versioning where practical; the original prototype is preserved as `v1.0.0-original`.
 
+## [3.0.0-beta.1] — 2026-12-29
+
+First beta of the full 3D remake on `feat/3d-remake`: the same game, levels, rules, save, audio, and UI, presented as a Three.js stylized sci-fi arena. `main` remains the 2D release (`v2.0.0`).
+
+### Added
+
+- **Three.js 3D renderer** (`src/three/renderer3d.ts`, `environment.ts`, `fx.ts`, `coords.ts`) with a fixed high-angle arcade camera (FOV 36.5°) framing the full 16:9 arena, slow menu attract sway, and trauma-based camera shake.
+- **Procedural 3D models:** chunky low-poly tank factories per class (player, Scout, Brute with armor pips, Bomber with mine pod, Boss with crown spikes + energy ring and enrage recolor), glowing brick crates with inlay, armored steel blocks with X braces, floating power-up cores with distinct shapes, pulsing 3D mines, pooled energy-bolt bullets with halos, and animated dashed 3D aim telegraph lanes with end markers and muzzle charge.
+- **Lighting and post-processing:** hemisphere + shadow-casting directional key light + magenta rim + world-accent point lights, PBR materials with emissive trims, ACES tone mapping, per-world generated floor textures, starfield, portal halo; desktop-only `EffectComposer` + `UnrealBloomPass` (0.32/0.45/0.86) + `OutputPass`.
+- **3D effects:** custom-shader pooled particle field (700 cap, floor bounce), pooled shockwave rings, pooled flash point lights, world-projected DOM floating score/status text, confetti, screen flash/hurt vignettes, DOM countdown/GO banner, recoil, hit flash, invulnerability pulse, shield bubble.
+- **Quality tiers:** desktop (DPR cap 2, 1536 PCFSoft shadows, bloom) vs mobile/low-power (DPR cap 1.5, 1024 PCF shadows, no post-processing) chosen by pointer type and logical core count.
+- **WebGL resilience:** fatal fallback message when WebGL cannot start; context-lost overlay + paused rendering; automatic scene rebuild on context restore (verified with real `WEBGL_lose_context` in E2E).
+- **Debug diagnostics:** `?debug=1` adds `__TANK_DEBUG__.webgl()` → renderer, draw calls, triangles, geometries, textures, DPR, context-lost, low-power.
+- **Tests:** two new Playwright specs (desktop 3D render/context-loss/recovery/input; mobile 3D lightweight profile + touch input) → 20 E2E definitions, 10 applicable passes + 10 platform skips; all 27 shared unit tests unchanged and passing.
+- **Docs:** 3D README, updated 3D plan/outcomes, checklist §16, testing report, credits (Three.js MIT), release notes, plus 3 world-tour screenshots (17 total).
+
+### Changed
+
+- `main.ts` now wires `Renderer3D`; fatal boot message mentions WebGL.
+- Desktop gets bloom; mobile keeps direct rendering for frame-time safety.
+- Bullets, crates, floor, and tanks re-tuned after visual QA (bullets larger, floor matte, hulls darker/more saturated, brick inlay glow, boss scale 1.45×).
+- Package version `3.0.0-beta.1`; runtime dependency `three` added (MIT); `vite.config.ts` chunk warning limit raised for the Three.js chunk.
+
+### Removed
+
+- `src/game/renderer.ts` (2D Canvas renderer) on this branch only; it remains on `main` and in history.
+
+### Known limitations
+
+- WebGL2 required; no in-app switch to 2D. Bloom is desktop-only. No free camera/zoom. Procedural low-poly art only (no GLB/skeletal animation). Real-device GPU/battery profiling, physical iOS/Android and Safari/Firefox testing, audio listening pass, and draw-call instancing remain open.
+
 ## [2.0.0] — 2026-12-29
 
 The first production-ready 2D release: a complete rebuild of the prototype on Vite, strict TypeScript, Canvas 2D, and a PWA shell, with desktop and mobile as first-class platforms.

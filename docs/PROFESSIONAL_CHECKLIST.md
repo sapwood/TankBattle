@@ -2,7 +2,9 @@
 
 This is the list of what a professional game studio does to ship a browser game. Every item is marked with its real status in this repository so the gap between "shipped quality" and "nice to have later" is explicit and honest.
 
-Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or not yet verified on real hardware) · **⏭ Deferred** (deliberately postponed, with reason) · **➖ N/A** (not applicable to this product) · **🧊 3D branch** (planned/tracked on `feat/3d-remake`).
+Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or not yet verified on real hardware) · **⏭ Deferred** (deliberately postponed, with reason) · **➖ N/A** (not applicable to this product).
+
+> **Scope note — this copy is on `feat/3d-remake` (`v3.0.0-beta.1`).** Sections 1–15 were written for the 2D release on `main` and remain valid for shared design, content, process, QA practice, and delivery. Where presentation or stack specifics differ on the 3D branch, **§16 lists the 3D deltas and outcomes explicitly** (Three.js renderer, 3D art/lighting/bloom, WebGL resilience, quality tiers, and the current build/performance/test numbers). The 2D release notes, README, and testing report on `main` hold the 2D-specific values (24.4 kB gzip JS etc.).
 
 ---
 
@@ -220,18 +222,29 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 
 ---
 
-## 16. 3D remake track additions (`feat/3d-remake`)
+## 16. 3D remake additions — outcomes (`feat/3d-remake`, `v3.0.0-beta.1`)
 
-A modern 3D test track adds concerns that the 2D game does not have. Statuses are filled in on the branch's own docs and final summary.
+A modern 3D track adds concerns that the 2D game does not have. This section records what the branch implemented, what supersedes earlier 2D-specific rows, and what remains partial or deferred.
 
-| # | Point | Status | Intent |
+| # | Point | Status | What was done / why |
 | --- | --- | --- | --- |
-| 16.1 | Engine and stack | 🧊 3D branch | Vanilla Three.js + TypeScript + Vite, per the agreed "stylized sci-fi arena" direction and the studio's Three.js track guidance. |
-| 16.2 | Rules/render separation | 🧊 3D branch | Reuse the 2D simulation logic; Three.js scene graph is only a view adapter. |
-| 16.3 | Camera model | 🧊 3D branch | Fixed high-angle arcade camera with subtle impact shake and safe readable framing; explicit camera state boundary. |
-| 16.4 | Lighting and materials | 🧊 3D branch | PBR/standard materials, emissive neon accents, shadows tuned for readability, optional bloom kept measurable. |
-| 16.5 | 3D assets | 🧊 3D branch | Procedural low-poly geometry factories (tanks, walls, props) with GLB-ready loader boundaries; no DCC-native formats. |
-| 16.6 | Depth readability | 🧊 3D branch | Clear lane/grid cues, height differences, shadows, enemy aim lines in 3D, and HUD kept low-chrome over the scene. |
-| 16.7 | WebGL resilience | 🧊 3D branch | Explicit resize handling, WebGL context-loss/restored handling, and a user-facing fallback if WebGL is unavailable. |
-| 16.8 | Mobile 3D performance | 🧊 3D branch | DPR cap, limited shadow map/geometry, instancing or shared geometry, adaptive quality, touch controls and responsive HUD. |
-| 16.9 | 3D QA | 🧊 3D branch | Unit tests, Playwright desktop + mobile smoke tests, WebGL screenshots reviewed for readability. |
+| 16.1 | Engine and stack | ✅ Done | **Three.js + TypeScript 7 strict + Vite 8** (no React). Matches the studio's Three.js track. Adds one runtime dependency (`three`, MIT) and dev types (`@types/three`). `npm audit --omit=dev`: 0 vulnerabilities. Supersedes §8.4 for this branch. |
+| 16.2 | Rules/render separation | ✅ Done | `src/game/` simulation, levels, save, input, audio, and UI are reused unchanged; `Renderer3D` is a view adapter reading `GameSim` and consuming `SimEvent`s. 27 shared unit tests and 8 original E2E flows pass unmodified. 2D `renderer.ts` removed on this branch (kept on `main`). |
+| 16.3 | Camera model | ✅ Done | Explicit fixed high-angle arcade camera (FOV 36.5°, pos `(0, 47.5, 15.5)`, target `(0, 0, -1)`), chosen with verified projection math so the full 48×27 arena fits 16:9 with readable perspective. Slow attract sway in menu, trauma shake gated by reduced-motion/shake settings. No zoom/free-look by design. |
+| 16.4 | Lighting and materials | ✅ Done | Hemisphere + warm shadow-casting directional key (1536 PCFSoft desktop / 1024 PCF mobile), magenta rim light, world-accent point lights, pooled flash lights, PBR `MeshStandardMaterial`s + emissive neon trims, ACES tone mapping + sRGB output. |
+| 16.5 | Post-processing | ✅ Done | Desktop-only `EffectComposer` + `RenderPass` + `UnrealBloomPass` (0.32/0.45/0.86) + `OutputPass`, tuned after screenshots caught overexposure. Mobile skips post-processing to protect frame time. Supersedes §4.3/4.4 Canvas-only descriptions. |
+| 16.6 | 3D assets | ✅ Done (procedural) | All meshes/textures are procedural: tank/item/mine/telegraph factories with shared geometries, per-world canvas floor textures, radial glow and dashed beam textures, starfield, portal halo, canvas backdrop. No GLB/GLTF assets yet; module boundaries leave room for a loader later. No DCC-native formats. |
+| 16.7 | Tank/model readability | ✅ Done | Class silhouettes and color roles: cyan player, amber Scout, green armored Brute with 3 pips, orange Bomber with 2 pips and rear pod, larger purple Boss (1.45×) with crown spikes + energy ring, enrage recolor, shield bubble, smooth Y rotation, recoil, hit flash, invulnerability pulse. |
+| 16.8 | Depth readability | ✅ Done | Steep full-arena framing, persistent world grid, contact shadows, distinct brick/steel heights and silhouettes, glowing crate inlays, animated dashed 3D aim lanes with end markers + muzzle charge, glowing bolt/sprite bullets, pulsing mine rings, floating/rotating power cores. HUD stays low-chrome (same DOM HUD; boss bar and transient hint overlay the backdrop). |
+| 16.9 | 3D game feel | ✅ Done | Pooled GPU particle shader (700 cap, floor bounce, reduced-motion cut), 10 shockwave rings, 3 flash point lights, world-projected DOM score/status texts, confetti, CSS flash/hurt vignettes, DOM countdown/GO banner, camera trauma shake, muzzle recoil. |
+| 16.10 | WebGL resilience | ✅ Done | Friendly fatal fallback if WebGL cannot initialize; `webglcontextlost` prevents default, pauses rendering, and shows `.webgl-overlay`; `webglcontextrestored` hides it and forces a clean rebuild. Covered by an E2E test using the real `WEBGL_lose_context` extension (lose → overlay → restore → frames resume → input works). |
+| 16.11 | Resize and orientation | ✅ Done | `ResizeObserver` on the stage updates pixel ratio, drawing buffer, camera aspect, composer size, and particle scale; existing portrait/landscape CSS layouts still verified in mobile E2E. |
+| 16.12 | Quality tiers and mobile performance | ✅ Done (device profiling open) | `lowPower` from `pointer: coarse` or ≤2 logical cores: DPR cap 1.5 vs 2, shadow 1024 PCF vs 1536 PCFSoft, no bloom vs bloom. Measured level-1 scene: 158 calls / 3,578 tris mobile, 172 calls / 3,592 tris desktop (incl. passes). Shared geometry/materials, pooling, no per-frame allocations in hot paths. **Gap:** no physical-device GPU/battery profile; draw calls are the next optimization (merge/instance wall sub-meshes). Matches §11.5 partial status. |
+| 16.13 | 3D diagnostics | ✅ Done | `?debug=1` adds `window.__TANK_DEBUG__.webgl()` → `{renderer:'three', calls, triangles, geometries, textures, dpr, contextLost, lowPower}`, with per-frame info reset so totals include post-processing passes. |
+| 16.14 | 3D QA | ✅ Done | 27/27 unit tests; **10/10 applicable E2E passes** (20 definitions, 10 platform skips) across desktop 1366×768 and mobile 390×844 @2x. New tests: real context loss/restore + diagnostics + input; mobile lightweight profile + diagnostics + touch input. Visual QA: 17 screenshots across menus, action, boss, all four worlds, and mobile portrait/landscape; fixed camera framing, bloom overexposure, low-power misclassification, and diagnostics reset. |
+| 16.15 | Build, size, and versioning | ✅ Done | Build: JS **171.13 kB gzip** (668.53 kB raw incl. Three.js + bloom addons), CSS 7.58 kB gzip, HTML 5.05 kB gzip, PWA precache 19 entries / 920.52 KiB. `package.json` = `3.0.0-beta.1`. Commits split by concern; release notes [releases/v3.0.0-beta.1.md](releases/v3.0.0-beta.1.md); tag `v3.0.0-beta.1`. CI config already triggers on `feat/**`. |
+| 16.16 | WebGL browser matrix | 🟡 Partial | Automated only in Chrome (desktop + mobile emulation) using SwiftShader WebGL. Safari/iOS WebGL behavior and physical Android GPUs are untested. |
+| 16.17 | Real-device performance / frame pacing | 🟡 Partial | Scene stats and tiering are measured; actual FPS, thermal throttling, and battery on phones/laptops are not. No adaptive resolution/auto-quality yet. |
+| 16.18 | Advanced 3D features | ⏭ Deferred | No external GLB art, skeletal animation, physics engine (Rapier), particle collisions, dynamic shadows/IBL, or quality settings screen. Deliberate scope choice: the arcade simulation is grid-based and shared with 2D; physics/engine rewrite would break parity for little gain. |
+| 16.19 | 2D fallback inside 3D build | ⏭ Deferred | On WebGL failure the user sees guidance; the 2D game is available on `main`. Bundling both renderers is possible later but doubles QA surface. |
+| 16.20 | Shared open risks | 🟡 Partial | Same as 2D: human audio listening pass, physical-device matrix, axe/screen-reader audit, localization, trademark check, privacy policy page, and choosing a product license remain open before a public launch. |
