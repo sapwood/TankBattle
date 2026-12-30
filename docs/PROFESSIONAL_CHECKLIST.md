@@ -2,6 +2,7 @@
 
 This is the list of what a professional game studio does to ship a browser game. Every item is marked with its real status in this repository so the gap between "shipped quality" and "nice to have later" is explicit and honest.
 
+> **v2.4.0 update (2D, `main`):** blue-theme rebrand to **Tank Battle: Blueberry Blast** — four blue/aqua candy worlds, navy outlines, blue hero tank, sunny-yellow player bullets, cool FX, full ice-white/blue UI recolor, new blue favicon/PWA icons, and updated names (Blueberry Bandit, Blueberry Warden). Gameplay, audio, and save schema unchanged. See [releases/v2.4.0.md](releases/v2.4.0.md).  
 > **v2.3.0 update (2D, `main`):** visual and audio identity remake to **Tank Battle: Candy Kingdom** — bright pastel candy/lollipop worlds, glossy gummy bricks, candy-cane wafer walls, cute faced tanks, full bright UI restyle, new favicon/PWA icons, and a rewritten cute toy-box audio engine (marimba/glockenspiel loop + bubbly SFX). Adds Share Result (clipboard with fallback), auto-pause on hidden tab/window blur, and fixes landscape touch-deck compositing. See [releases/v2.3.0.md](releases/v2.3.0.md).  
 > **v2.2.0 update (2D, `main`):** feel and retention pass driven by playtest feedback that heavy physical handling felt unsmooth. Physical inertia/turn delay was replaced with instant-response, soft-carry arcade handling (like a polished one-button WeChat game), plus juice (squash-and-stretch, recoil pop, muzzle glow, item bob/magnet sparkles, floating combo text, HUD pops) and the Daily Challenge (seeded daily arena with local best and day streak). See [releases/v2.2.0.md](releases/v2.2.0.md).  
 > **v2.1.0 update:** multi-wave arenas with portal telegraphs, supply drops and hazard sweeps, tougher late-world enemies, wave HUD/banners/FX, and Endless Survival with saved best score. See [releases/v2.1.0.md](releases/v2.1.0.md). The items below that were marked ✅ for v2.0.0 remain in place; wave pacing, Endless Survival, and Daily Challenge strengthen sections 1, 2, 5, 8 and 13.
@@ -38,7 +39,7 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | 2.5 | Fairness rules | ✅ Done | Every enemy shot has a dotted aim line for 0.3 s (boss 0.45 s) before firing; player starts each level with 2.0 s invulnerability; 1.8 s mercy invulnerability after a hit; shield and invulnerability block damage; loss clears bullets/mines immediately. |
 | 2.6 | Health and failure state | ✅ Done | 3 starting hearts, max 5, Extra Heart only drops below max. 0 hearts → friendly "Tank Needs a Tune-Up" screen with Try Again / Level Select. |
 | 2.7 | Power-ups | ✅ Done | Triple Shot (10 s), Rapid Fire (10 s), Shield (8 s), Mega Bomb (instant clear), Extra Heart (+1 up to 5). HUD chips show active timers; drops within 96 px drift toward the player before the 40 px collect radius. |
-| 2.8 | Destructible arena | ✅ Done | Pink breakable bricks (can drop power-ups, cap 2 active drops, 36% roll, weighted, low-health pity bias) and indestructible steel blocks. Walls reset per level. |
+| 2.8 | Destructible arena | ✅ Done | Gummy breakable bricks (can drop power-ups, cap 2 active drops, 36% roll, weighted, low-health pity bias) and indestructible candy-cane wafer blocks. Walls reset per level. |
 | 2.9 | Combo and scoring | ✅ Done | Chain kills within 3.2 s; multiplier `1 + min(3, combo − 1) × 0.5` (up to ×2.5); per-kill points by enemy type; no-damage bonus +500; time bonus `floor((par − elapsed) × 5)`; wave-clear bonuses `100 × wave`; score stored per level, Endless best, Daily best + streak, and all-time high score. |
 | 2.10 | 3-star rule | ✅ Done | 1 star clear, +1 no hearts lost, +1 within par time. Total 36 stars shown on menu and level select. Stars only ever increase on better runs (`recordResult`). |
 | 2.11 | Level progression and unlocks | ✅ Done | Sequential unlocking; level select cards show world, name, boss badge, stars, or a lock. "Next" flows straight into the next level. |
@@ -68,8 +69,8 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 
 | # | Point | Status | What was done / why |
 | --- | --- | --- | --- |
-| 4.1 | Art direction | ✅ Done | "Candy Kingdom toy box": four pastel candy worlds with lollipop swirls, sugar clouds, sprinkles, glossy gummy bricks, candy-cane wafer walls, swirled lollipop turrets, glossy hulls with big eyes and rosy cheeks, and rounded Fredoka type throughout. |
-| 4.2 | Palette and readability | ✅ Done | Player (cyan) vs enemies (yellow/amber) vs hazards (pink/amber) vs bricks (pink) are clearly separated; walls, tanks, bullets, and telegraphs each have distinct silhouettes. |
+| 4.1 | Art direction | ✅ Done | "Blueberry Blast toy box": four bright blue/aqua candy worlds with lollipop swirls, sugar clouds, sprinkles, glossy gummy bricks, blue/cyan candy-cane wafer walls, swirled lollipop turrets, glossy blue hulls with big eyes and cool cheeks, and rounded Fredoka type throughout. |
+| 4.2 | Palette and readability | ✅ Done | Player (bold blue with navy outline + yellow bullets) vs enemies (yellow/green/orange/violet) vs hazards (red/orange telegraphs) vs bricks (warm orange/honey/gold/peach) are clearly separated on blue arenas; walls, tanks, bullets, and telegraphs each have distinct silhouettes. |
 | 4.3 | Procedural art pipeline | ✅ Done | No external sprites: tanks, bricks, steel blocks, bullets, items, mines, glows, and backgrounds are drawn on Canvas 2D; backgrounds/tiles/glow sprites are cached offscreen. Keeps the bundle tiny and license-clean. |
 | 4.4 | Tank orientation and polish | ✅ Done | Tank art points up at rotation 0 with tracks, hull gradient, headlights, bumper, markings per class, boss crown, and shield ring. Visual QA caught and fixed a 90° rotation offset in `renderer.ts`. |
 | 4.5 | HUD visual hierarchy | ✅ Done | Glass HUD strip keeps the playfield clear: world/level left, hearts + power-up timers center, score/combo/mute/pause right. Boss introduces one compact centered HP bar. |
@@ -182,7 +183,7 @@ Status legend: **✅ Done** · **🟡 Partial** (implemented with a known gap or
 | 12.4 | Privacy / kids compliance | ✅ Done | Zero data collection; nothing leaves the device. This is the simplest possible child-privacy posture (no COPPA/GDPR-K data processing). |
 | 12.5 | Privacy policy page | ⏭ Deferred | No hosted privacy policy URL yet; required before app-store/PWA-store submission. The README documents the zero-data posture. |
 | 12.6 | Third-party licenses | ✅ Done | Fonts are SIL OFL 1.1 via `@fontsource`; dev dependencies are MIT/Apache/BSD-family. [CREDITS.md](CREDITS.md) records them. Project code is UNLICENSED/proprietary. |
-| 12.7 | Trademark/name clearance | ⏭ Deferred | "Tank Battle: Candy Kingdom" has not been trademark-searched; do this before commercial publishing. |
+| 12.7 | Trademark/name clearance | ⏭ Deferred | "Tank Battle: Blueberry Blast" has not been trademark-searched; do this before commercial publishing. |
 | 12.8 | Content safety | ✅ Done | No gore, no weapons realism, no external links, no chat, no ads, no purchases — age-appropriate for kids. |
 | 12.9 | Supply chain | 🟡 Partial | Lockfile committed; CI uses `npm ci`; production audit clean; no SRI/provenance or Dependabot setup yet. |
 

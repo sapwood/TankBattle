@@ -2,6 +2,27 @@
 
 All notable changes to Tank Battle: Neon Arena are documented here. Versions follow semantic versioning where practical; the original prototype is preserved as `v1.0.0-original`.
 
+## [2.4.0] — 2026-12-30
+
+A blue-themed recoating of the 2D game into **Tank Battle: Blueberry Blast**, driven by feedback that the soft-candy look was fun but the pink palette did not feel right for a boy. Gameplay, audio, save data, and structure are unchanged.
+
+### Changed
+
+- **Blue candy visual theme across the whole game**
+  - Four blue-forward worlds replace the pink/pastel worlds: **Blueberry Bay** (sky blue, orange gummy bricks, blue wafers), **Lemon Pop Shore** (aqua sky, honey bricks, cyan wafers), **Aqua Lollipop** (mint-aqua sky, golden bricks, blue wafers), and **Starlight Soda** (periwinkle sky, peach bricks, cyan wafers).
+  - Renderer palette moved to deep navy outlines (`#14305c`), a bold blue player tank (`#2f8bff`), icy-blue exhaust and muzzle glow, blue/cyan player death effects, icy-white sparks and banners, and blue-first confetti/sprinkles. Enemy colors stay readable: yellow Scouts, green Brutes, orange Bombers, violet Bosses.
+  - Player bullets are now warm sunny yellow with navy outlines (`#ffb703`) so they pop against the blue arenas.
+  - Full UI recolor: blue ambient backdrop, paler-blue body/stage, frosted ice-white cards and panels, blue primary buttons, sky-blue borders and shadows, blue HUD accents and world dot, blue joystick knob and portrait touch deck. Gold fire button, yellow stars, gold Daily card, and violet boss accents are kept for warm/cool contrast.
+  - Brand title gradient, kicker, badges, level cards, result/pause/settings panels, and focus states updated to the blue palette with dark navy text for contrast.
+- **Rebrand:** *Tank Battle: Blueberry Blast* across HTML title/meta/OG tags, PWA manifest (`short_name: Blueberry Blast`, theme `#dcefff`, background `#e3f2ff`), favicon SVG (blue-gradient background + blue hero tank), regenerated 192/512/maskable PNG icons, package name `tank-battle-blueberry-blast`, and docs. Kicker is now "Sweet & speedy arcade" and tagline "Roll out, power up, and blast into fun!".
+- **Renames:** Level 3 and its boss become **Blueberry Bandit** / `BLUEBERRY BANDIT`; the arcade/Endless/Daily boss becomes **BLUEBERRY WARDEN**; share copy and result messages use the new brand ("Blast Ace", "Smooth blue tank driving").
+- Save key `neonTankArena.save.v2`, schema, tuning, levels/maps, waves, audio engine, and controls are unchanged so existing progress carries over.
+- Package version bumped to `2.4.0`. Unit tests and E2E expectations updated for the new names; all 18 screenshots recaptured for the blue theme.
+
+### Verified
+
+- `npm run typecheck`: pass; 44/44 unit tests; 10/10 applicable E2E runs (10 platform skips); production build succeeds (JS 32.06 kB gzip, CSS 9.34 kB gzip, HTML 5.48 kB gzip, PWA precache 19 entries / 336.51 KiB); `npm audit --omit=dev`: 0 vulnerabilities; 18 screenshots refreshed and reviewed.
+
 ## [2.3.0] — 2026-12-29
 
 A full look-and-sound makeover to **Tank Battle: Candy Kingdom**, driven by playtest feedback that the 2D game was fun but the dark neon palette and synth audio felt less appealing than a bright, soft-candy, cute style.

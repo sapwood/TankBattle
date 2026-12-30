@@ -273,3 +273,35 @@ Full details: [releases/v2.2.0.md](releases/v2.2.0.md).
 - Visual QA: 18 screenshots reviewed; found and fixed brand-title background-clip and landscape touch-deck overlay issues during QA.
 
 Full details: [releases/v2.3.0.md](releases/v2.3.0.md).
+
+## 12. v2.4.0 update — Blueberry Blast blue theme (2026-12-30)
+
+### Feedback and goals
+
+- Playtest feedback: the 2D game is fun now, but the pink/candy color theme does not feel right for a boy — switch the theme to blue.
+- Goals: keep the soft-candy/lollipop textures, cute audio, smooth arcade handling, juice, Daily Challenge, levels, and saves intact; recolor worlds, tanks, effects, UI, icons, and branding to a bright blue-forward identity for boys.
+
+### Plan and what was implemented
+
+1. **Blue world data (`levels.ts`, `constants.ts`)** — 4 blue worlds: Blueberry Bay (`#2f8bff` accent, `#e3f2ff`→`#9cd0ff` sky), Lemon Pop Shore (`#14a9e8`, `#e0f8ff`→`#93dcff`), Aqua Lollipop (`#12b8a6`, `#e0fff8`→`#8de9dc`), Starlight Soda (`#4f6bff`, `#e9edff`→`#aebfff`); warm gummy bricks and blue/cyan wafers per world; player tank `#2f8bff` with existing enemy colors kept for readability; level 3 and boss renamed Blueberry Bandit / `BLUEBERRY BANDIT`; arcade boss renamed `BLUEBERRY WARDEN`.
+2. **Renderer recolor (`renderer.ts`, `simulation.ts`, `main.ts`)** — outlines moved from berry `#4a2340` to deep navy `#14305c`; cool-player FX (icy muzzle glow, sky-blue exhaust, blue/cyan death rings, ice-white impact sparks and score text, sky-blue cheek blush, blue/silver tracks); blue-led confetti and corner gumdrops; player bullets changed to sunny yellow `#ffb703`; banners blue/violet/gold consistent with the new brand.
+3. **UI recolor (`styles.css`, `index.html`, `ui.ts`, `vite.config.ts`, `package.json`, `public/favicon.svg`, `public/icons/*`)** — theme override layer mapped from pink/plum to navy/blue/sky-blue: pale-blue backdrop, frosted ice-white cards, blue primary buttons, sky borders/hard shadows, blue HUD/joystick/touch deck, blue brand gradient, with selective warm accents (gold FIRE/stars/combo, orange bricks, lavender Endless, violet bosses). Rebranded to **Tank Battle: Blueberry Blast** (title/meta/OG, manifest, theme `#dcefff`, background `#e3f2ff`, package name, favicon + regenerated PNG icons), kicker "Sweet & speedy arcade", tagline "Roll out, power up, and blast into fun!", share/result copy updated.
+4. **Tests and docs** — unit tests updated for Blueberry Bay/Starlight Soda and Blueberry Bandit/Blueberry Warden; E2E title, level 3 name, boss name, and Endless world label updated; README, CHANGELOG, TESTING, checklist, this plan, and v2.4.0 release notes written; 18 screenshots recaptured.
+
+### Decisions and reasons
+
+- **Recolor through existing theme seams:** the v2.3.0 theme already lives in a dedicated CSS override layer plus central palette constants, so remapping tones preserved layout, accessibility structure, and test stability while transforming the look.
+- **Blue-first with warm accents:** keeping gold FIRE/stars/combo, warm bricks, and violet boss/Endless accents preserves hierarchy and playful contrast inside an unmistakably blue theme.
+- **Contrast-driven choices:** deep navy text on ice-white panels stays crisp; yellow player bullets read better on blue arenas than pink or blue bullets would.
+- **Audio and saves untouched:** cute happy audio was already approved; keeping `neonTankArena.save.v2` ensures existing stars, streaks, and settings survive the rebrand.
+
+### Verification summary
+
+- `npm run typecheck`: pass.
+- `npm test`: 44/44 pass.
+- `npm run build`: pass (JS 32.06 kB gzip, CSS 9.34 kB gzip, HTML 5.48 kB gzip, PWA 19 entries / 336.51 KiB).
+- `npm run test:e2e`: 10 pass / 0 fail / 10 platform skips.
+- `npm audit --omit=dev`: 0 vulnerabilities.
+- Visual QA: 18 screenshots reviewed; menu, level select, how-to, gameplay, boss, results, and mobile portrait/landscape confirmed blue-forward with no leftover pink panels or controls.
+
+Full details: [releases/v2.4.0.md](releases/v2.4.0.md).

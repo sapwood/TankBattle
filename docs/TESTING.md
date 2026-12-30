@@ -50,7 +50,7 @@ The hook is not created without the query flag. Tests still use real keyboard an
 
 ## Automated test inventory
 
-### Unit tests — 44/44 passing (v2.3.0)
+### Unit tests — 44/44 passing (v2.4.0)
 
 - `tests/levels.test.ts` (8): 12 sequential levels across 4 worlds; every map is 16×9 with valid characters and exactly one player spawn; bosses appear on every third level with names and other levels are boss-free; every level has at least one enemy and challenge climbs; every enemy spawn is reachable from the player through the cell grid; level/world lookups clamp safely; multi-wave rosters and boss placement; escalating Endless rosters with bosses every fifth wave.
 - `tests/save.test.ts` (12): defaults when storage is empty or unavailable; survives corrupt JSON and clamps out-of-range values; migrates the original prototype `tankSave` format; records wins, bests, and unlocks while ignoring losses; persists and reloads the full save; records Endless best runs without touching campaign progress; reset clears progress while keeping settings; settings are sanitized independently; local day keys and previous-day rollover across months/years; stable daily seeds and deterministic RNG streams; Daily best/streak tracking (same-day replay, consecutive extension, gap reset, month/year boundary); daily field sanitization/repair and reset clearing.
@@ -63,7 +63,7 @@ Playwright runs the same spec file under `desktop-chrome` and `mobile-chrome`; t
 1. **Desktop — menu, play, move, fire, pause, resume.** Start from menu, verify countdown, real `ArrowLeft` hold moves and turns the tank, real `Space` hold creates bullets, tutorial hint disappears on input, `Escape` pauses (simulation freezes), `Escape` resumes, `P` pauses, Resume button resumes; no page or console errors.
 2. **Desktop — win flow unlocks the next level and saves stars.** Debug win through the real win path; result card appears with 3 stars and "Next: Level 2"; localStorage has `stars['1'] = 3`, `unlockedLevel = 1`, high score; Next starts Level 2 with 3 hearts and countdown; winning again and opening Level Select shows 12 cards, 3 unlocked, boss badge on Level 3, Level 4 disabled, 6/36 stars; back to menu shows Continue / Level 3 / 6/36 stars.
 3. **Desktop — loss flow offers a friendly retry.** Three hits through the normal damage path; result shows "Tank Needs a Tune-Up", "Out of Hearts", Try Again, lost styling, hidden stars; Try Again restarts Level 1 with 3 hearts in playing phase.
-4. **Desktop — boss health bar appears when the boss wave arrives.** Start Level 3; level label is "Level 3 · Captain Glitch"; boss bar hidden during regular waves; clearing 3 regular waves via debug helpers shows `WAVE 4/4`, then the boss bar with CAPTAIN GLITCH and progressbar `aria-valuenow="100"`.
+4. **Desktop — boss health bar appears when the boss wave arrives.** Start Level 3; level label is "Level 3 · Blueberry Bandit"; boss bar hidden during regular waves; clearing 3 regular waves via debug helpers shows `WAVE 4/4`, then the boss bar with BLUEBERRY BANDIT and progressbar `aria-valuenow="100"`.
 5. **Desktop — Endless Survival tracks waves, ends on death, and saves the best run.** Start from the menu's Endless card; verify mode, `WAVE 1`, wave chip progression to `WAVE 2` and `WAVE 3` via debug helpers, score > 0, death opens the Endless result card ("New Best Run!/Run Over!", Try Again, hidden stars), localStorage `endlessBest > 0` with no campaign stars, Try Again restarts endless at wave 1, pause → quit shows `Best` on the menu.
 6. **Desktop — Daily Challenge runs a seeded arena, saves best and streak, and updates the menu.** Fresh menu shows the Daily card and helper text; starting from the card sets `mode = daily`, a valid `YYYY-MM-DD` daily key, a rotated arena, wave 1 with `WAVE 1` chip and non-campaign header; clearing two waves via debug helpers reaches `WAVE 3` with score > 0; death opens the Daily result card (`Daily Challenge · date`, "New Daily Best!", hidden stars, `.is-daily`, no `.is-lost`, Streak 1 day, Try Again / Level Select / Quit to Menu, Share Result); clicking Share Result updates the label to Copied!/Copy failed; localStorage saves `dailyBest > 0`, `dailyStreak = 1`, `dailyDate` matching the run key, `highScore = dailyBest`, no campaign stars or Endless best; Try Again restarts the same day and arena; pause subtitle says Daily Challenge; quitting to menu shows "Today's best … · 1-day streak".
 7. **Desktop — how-to, level select, settings persistence, mute, and reset.** How-to opens/closes with Escape; level select shows 1 unlocked and 11 locked; settings change music off, shake off, music volume 35, reload, values persist in UI and storage; back destination label correct; HUD mute toggles both buses and persists; after a win, pause → settings → reset progress requires two presses, shows "Progress cleared", preserves settings, clears daily fields, and menu returns to Start Adventure / 0 of 36 stars / fresh Daily helper text.
@@ -71,7 +71,29 @@ Playwright runs the same spec file under `desktop-chrome` and `mobile-chrome`; t
 9. **Mobile portrait — controls sit below the stage and drive the tank.** `body.is-touch` applied; menu has no horizontal overflow and Play is in viewport; touch deck visible; joystick ≥110 px and FIRE ≥84 px; both sit below the stage and within the viewport; synthetic touch `pointerdown` on the joystick moves the tank right (same-frame turn + acceleration included); touch `pointerdown` on FIRE creates a bullet; pointer-up stops input; pause and resume work via real `tap()`; no horizontal overflow while playing.
 10. **Mobile landscape — stage fits the viewport and controls overlay the corners.** 844×390 viewport: HUD ≤50 px, stage fits fully in the viewport, joystick sits in the lower half of the stage, FIRE stays inside the stage bottom-right, no horizontal overflow.
 
-## Verification results (v2.3.0)
+## Verification results (v2.4.0)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Pass |
+| `npm test` | 44 passed / 0 failed |
+| `npm run build` | Pass — JS 32.06 kB gzip, CSS 9.34 kB gzip, HTML 5.48 kB gzip, PWA 19 precache entries / 336.51 KiB |
+| `npm run test:e2e` | 10 passed / 0 failed / 10 skipped (platform) |
+| Offline relaunch (in E2E) | Pass with `context.setOffline(true)` |
+| `npm audit --omit=dev` | 0 production vulnerabilities |
+| Visual QA | 18 screenshots captured and reviewed |
+
+## v2.4.0 visual QA notes
+
+- Rebranded menu lockup ("Sweet & speedy arcade / TANK BATTLE / BLUEBERRY BLAST / Roll out, power up, and blast into fun!") verified on desktop 1366×768 and portrait 390×844: blue-to-cyan gradient title, ice-white polka-dot card, blue primary button, sky-blue secondary buttons, gold stars and Daily icon visible.
+- Verified Blueberry Bay gameplay arena: sky-blue gradient, soft clouds, lollipops, sprinkles, white icing rim; blue player tank with navy outline and golden scout portals; orange gummy bricks; yellow player bullets visible against blue.
+- Verified boss arena: Blueberry Bandit bar label, violet boss tank with crown, blue/cyan wafer walls, blue boss bar border with warm-to-violet fill; blue/violet WAVE banner readability.
+- Verified level select world cards use the new blue/aqua/periwinkle world accents (Blueberry Bay, Lemon Pop Shore, Aqua Lollipop, Starlight Soda) with readable navy text and violet BOSS badges.
+- Verified how-to cards, settings switches/sliders, pause, and win/Endless/Daily result cards use blue accents with dark-navy text and yellow earned stars.
+- Verified mobile portrait/landscape: blue joystick knob and active ring, gold FIRE button, pale ice-blue portrait touch deck, transparent landscape overlay; no horizontal overflow.
+- Confirmed audio was intentionally unchanged from v2.3.0.
+
+## Verification results (v2.3.0, historical)
 
 | Check | Result |
 | --- | --- |
@@ -158,13 +180,13 @@ Screenshots were captured at desktop 1366×768, mobile portrait 390×844 @2x, an
 
 | File | What it shows |
 | --- | --- |
-| `docs/screenshots/desktop-menu.png` | Candy Kingdom title/menu, primary CTA, progress summary |
+| `docs/screenshots/desktop-menu.png` | Blueberry Blast title/menu, primary CTA, progress summary |
 | `docs/screenshots/desktop-levels.png` | Level select with worlds, stars, boss badges, locks |
 | `docs/screenshots/desktop-howto.png` | Controls, powers, star rules, enemy guide |
 | `docs/screenshots/desktop-settings.png` | Audio, comfort, reset controls |
-| `docs/screenshots/desktop-gameplay.png` | Sugar Spark in Strawberry Swirl — bright candy arena, gummy bricks, cute tanks, pink HUD |
-| `docs/screenshots/desktop-action.png` | Moving/firing frame with pink candy bullets, floating pickup sparkles, and combo FX |
-| `docs/screenshots/desktop-boss.png` | Bubblegum Bandit arena, boss health bar, candy-cane wafer walls |
+| `docs/screenshots/desktop-gameplay.png` | Sugar Spark in Blueberry Bay — bright blue candy arena, gummy bricks, blue hero tank, ice-white HUD |
+| `docs/screenshots/desktop-action.png` | Moving/firing frame with sunny-yellow player bullets, floating pickup sparkles, and combo FX |
+| `docs/screenshots/desktop-boss.png` | Blueberry Bandit arena, boss health bar, blue candy-cane wafer walls |
 | `docs/screenshots/desktop-pause.png` | Pause overlay |
 | `docs/screenshots/desktop-result-win.png` | 3-star win card with stats, bonuses, and Share Result button |
 | `docs/screenshots/desktop-endless.png` | Endless Survival wave 2 with banner, portal, supply drop, wave chip |
