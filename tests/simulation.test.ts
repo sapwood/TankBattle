@@ -703,3 +703,98 @@ describe('GameSim — pickup magnet', () => {
     expect(sim.player.triple).toBe(0);
   });
 });
+
+describe('GameSim — two-player co-op', () => {
+  function stepBoth(sim: GameSim, seconds: number, inputs: SimInput[], dt = 1 / 60): void {
+    const frames = Math.max(1, Math.round(seconds / dt));
+    for (let i = 0; i < frames; i++) {
+      sim.update(dt, inputs);
+      if (sim.phase !== 'playing') break;
+    }
+  }
+
+  it('spawns two distinct hero tanks that only exist in co-op mode', () => {
+    const solo = new GameSim(0, { rng: steadyRng });
+    expect(solo.playerCount).toBe(1);
+    expect(solo.players).toHaveLength(1);
+    expect(solo.player2).toBeNull();
+
+    const coop = new GameSim(0, { rng: steadyRng, players: 2 });
+    expect(coop.playerCount).toBe(2);
+    expect(coop.players).toHaveLength(2);
+    expect(coop.player.playerIndex).toBe(0);
+    expect(coop.player2?.playerIndex).toBe(1);
+    expect(coop.player.x).not.toBe(coop.player2?.x);
+    expect(Math.abs(coop.player.y - (coop.player2?.y ?? 0))).toBeLessThan(1);
+    expect(coop.player2?.hp).toBe(START_HEARTS);
+  });
+
+  it('drives Player 1 and Player 2 independently from separate inputs', () => {
+    const sim = new GameSim(0, { rng: steadyRng, players: 2 });
+    const p1 = sim.player;
+    const p2 = sim.player2!;
+    p1.invuln = 1e9;
+    p2.invuln = 1e9;
+    const p1Start = { x: p1.x, y: p1.y };
+    const p2Start = { x: p2.x, y: p2.y };
+    stepBoth(sim, 0.4, [
+      { dir: 0, fire: false },
+      { dir: 1, fire: false },
+    ]);
+    expect(p1.y).toBeLessThan(p1Start.y - 30);
+    expect(Math.abs(p1.x - p1Start.x)).toBeLessThan(4);
+    expect(p2.x).toBeGreaterThan(p2Start.x + 30);
+    expect(Math.abs(p2.y - p2Start.y)).toBeLessThan(4);
+    expect(p1.dir).toBe(0);
+    expect(p2.dir).toBe(1);
+  });
+
+  it('lets both heroes fire their own colored shots at the same time', () => {
+    const sim = new GameSim(0, { rng: steadyRng, players: 2 });
+    sim.player.invuln = 1e9;
+    sim.player2!.invuln = 1e9;
+    stepBoth(sim, 1 / 60, [
+      { dir: -1, fire: true },
+      { dir: -1, fire: true },
+    ]);
+    const events = sim.consumeEvents().filter((e) => e.type === 'shoot');
+    expect(events).toHaveLength(2);
+    expect(events.map((e) => (e.type === 'shoot' ? e.playerIndex : -1)).sort()).toEqual([0, 1]);
+    const colors = sim.bullets.filter((b) => b.team === 'player').map((b) => b.color);
+    expect(colors).toContain('#ffb703');
+    expect(colors).toContain('#ff7b93');
+  });
+
+  it('shares hearts and power-ups, and ends the run when the shared hearts run out', () => {
+    const sim = new GameSim(0, { rng: steadyRng, players: 2 });
+    const p1 = sim.player;
+    const p2 = sim.player2!;
+    p1.invuln = 1e9;
+    p2.invuln = 1e9;
+    stepBoth(sim, 1.2, [IDLE, IDLE]);
+
+    // A power-up collected by Player 2 benefits both heroes.
+    sim.items.push({ id: 501, kind: 'rapid', x: p2.x, y: p2.y, life: 10 });
+    stepBoth(sim, 0.05, [IDLE, IDLE]);
+    expect(p1.rapid).toBeGreaterThan(0);
+    expect(p2.rapid).toBeGreaterThan(0);
+
+    // A hit on Player 2 costs one shared heart from both heroes.
+    p1.invuln = 0;
+    p2.invuln = 0;
+    p1.shield = 0;
+    p2.shield = 0;
+    sim.bullets.push(enemyBullet(p2.x, p2.y));
+    stepBoth(sim, 1 / 60, [IDLE, IDLE]);
+    expect(p1.hp).toBe(START_HEARTS - 1);
+    expect(p2.hp).toBe(START_HEARTS - 1);
+    expect(sim.phase).toBe('playing');
+
+    // Losing all shared hearts ends the run for the team.
+    sim.debugHurtPlayer(START_HEARTS - 1);
+    expect(sim.phase).toBe('lost');
+    expect(p1.alive).toBe(false);
+    expect(p2.alive).toBe(false);
+    expect(sim.result?.won).toBe(false);
+  });
+});

@@ -3,6 +3,7 @@ import {
   DX,
   DY,
   MINE_FUSE,
+  PLAYER_COLORS,
   PLAYER_FIRE_CD,
   PLAYER_SPEED,
   POWER_INFO,
@@ -18,6 +19,37 @@ import type { Dir, PowerKind, SimEvent, Tank } from './types';
 const TAU = Math.PI * 2;
 const INK = '#14305c';
 const CANDY_COLORS = ['#2f8bff', '#ffc93c', '#2ecfe0', '#46d989', '#9b6bff', '#ff8a4c'];
+/** Distinct accent colors for Player 1 (cyan) and Player 2 (gold). */
+const HERO_ACCENTS = ['#2ecfe0', '#ffd166'];
+
+function heroColorOf(t: Tank): string {
+  return PLAYER_COLORS[t.playerIndex ?? 0] ?? PLAYER_COLORS[0];
+}
+
+function heroAccentOf(t: Tank): string {
+  return HERO_ACCENTS[t.playerIndex ?? 0] ?? HERO_ACCENTS[0];
+}
+
+function starPath(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outer: number,
+  inner: number,
+  points = 5,
+  rot = -Math.PI / 2,
+): void {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const radius = i % 2 === 0 ? outer : inner;
+    const angle = rot + (i / (points * 2)) * TAU;
+    const px = cx + Math.cos(angle) * radius;
+    const py = cy + Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
 
 function drawLollipop(
   g: CanvasRenderingContext2D,
@@ -525,9 +557,15 @@ export class Renderer2D {
     switch (e.type) {
       case 'shoot':
         if (e.team === 'player') {
+          const heroColor = PLAYER_COLORS[e.playerIndex ?? 0] ?? PLAYER_COLORS[0];
+          const accent = HERO_ACCENTS[e.playerIndex ?? 0] ?? HERO_ACCENTS[0];
           this.spawnSparks(e.x, e.y, '#e8f4ff', 4, 40, 160, 0.18, 3);
-          this.spawnRing(e.x, e.y, '#2ecfe0', 4, 46, 0.14, 2);
-          this.tankPop.set(sim.player.id, 1);
+          this.spawnRing(e.x, e.y, accent, 4, 46, 0.14, 2);
+          const shooter = sim.players.find(
+            (p) => p.alive && Math.hypot(p.x - e.x + DX[p.dir] * 28, p.y - e.y + DY[p.dir] * 28) < 14,
+          );
+          if (shooter) this.tankPop.set(shooter.id, 1);
+          else this.spawnRing(e.x, e.y, heroColor, 2, 22, 0.1, 1.5);
         } else {
           const color = e.kind === 'boss' ? '#9b6bff' : '#ff8a4c';
           this.spawnRing(e.x, e.y, color, 4, 34, 0.16, 2);
@@ -546,7 +584,11 @@ export class Renderer2D {
         break;
       }
       case 'tankHit': {
-        const color = e.shielded ? '#46d989' : TANK_COLORS[e.kind];
+        const color = e.shielded
+          ? '#46d989'
+          : e.kind === 'player'
+            ? (PLAYER_COLORS[e.playerIndex ?? 0] ?? PLAYER_COLORS[0])
+            : TANK_COLORS[e.kind];
         const struck = sim.tanks.find((t) => t.alive && Math.hypot(t.x - e.x, t.y - e.y) < 40);
         if (struck) this.tankPop.set(struck.id, Math.max(this.tankPop.get(struck.id) ?? 0, 0.85));
         this.spawnSparks(e.x, e.y, color, e.shielded ? 4 : 9, 60, 230, 0.3, 3.5);
@@ -554,11 +596,15 @@ export class Renderer2D {
         break;
       }
       case 'tankDestroyed': {
-        const color = TANK_COLORS[e.kind];
+        const color =
+          e.kind === 'player'
+            ? (PLAYER_COLORS[e.playerIndex ?? 0] ?? PLAYER_COLORS[0])
+            : TANK_COLORS[e.kind];
         if (e.team === 'player') {
-          this.spawnSparks(e.x, e.y, '#8fd8ff', 28, 80, 380, 0.75, 5);
+          const accent = HERO_ACCENTS[e.playerIndex ?? 0] ?? HERO_ACCENTS[0];
+          this.spawnSparks(e.x, e.y, accent, 28, 80, 380, 0.75, 5);
           this.spawnSparks(e.x, e.y, '#f2f9ff', 14, 60, 260, 0.55, 4);
-          this.spawnRing(e.x, e.y, '#2f8bff', 14, 150, 0.55, 6);
+          this.spawnRing(e.x, e.y, color, 14, 150, 0.55, 6);
           this.spawnRing(e.x, e.y, '#ffffff', 8, 90, 0.35, 3);
           this.spawnSmoke(e.x, e.y, '#cfe9ff', 10);
           this.flash = Math.max(this.flash, 0.3);
@@ -630,13 +676,15 @@ export class Renderer2D {
         this.spawnSparks(e.x, e.y, '#ffffff', 4, 50, 160, 0.22, 3);
         this.spawnRing(e.x, e.y, '#eaf6ff', 2, 20, 0.16, 2);
         break;
-      case 'combo':
-        this.spawnStars(sim.player.x, sim.player.y - 10, '#ffb703', 4);
+      case 'combo': {
+        const hero = sim.players.find((p) => p.alive) ?? sim.player;
+        this.spawnStars(hero.x, hero.y - 10, '#ffb703', 4);
         if (e.combo >= 2) {
           const label = `COMBO ×${Number.isInteger(e.mult) ? e.mult : e.mult.toFixed(1)}`;
-          this.addText(label, sim.player.x, sim.player.y - 42, '#ffb703', 22, 0.7);
+          this.addText(label, hero.x, hero.y - 42, '#ffb703', 22, 0.7);
         }
         break;
+      }
       case 'bossEnraged':
         this.spawnRing(e.x, e.y, '#c9a6ff', 36, 230, 0.55, 6);
         this.spawnSparks(e.x, e.y, '#e3d0ff', 22, 90, 340, 0.6, 4);
@@ -657,9 +705,11 @@ export class Renderer2D {
       }
       case 'waveClear': {
         if (e.final) break;
-        const p = sim.player;
-        this.spawnRing(p.x, p.y, '#46d989', 10, 110, 0.45, 4);
-        this.spawnStars(p.x, p.y - 8, '#ffb703', 8);
+        for (const p of sim.players) {
+          if (!p.alive) continue;
+          this.spawnRing(p.x, p.y, '#46d989', 10, 110, 0.45, 4);
+          this.spawnStars(p.x, p.y - 8, '#ffb703', 8);
+        }
         break;
       }
       case 'waveStart':
@@ -925,7 +975,11 @@ export class Renderer2D {
         const dy = DY[t.moveDir];
         const rx = t.x - dx * (t.radius - 2) + (Math.random() - 0.5) * 10;
         const ry = t.y - dy * (t.radius - 2) + (Math.random() - 0.5) * 10;
-        const color = isPlayer ? '#8fd8ff' : TANK_COLORS[t.kind];
+        const color = isPlayer
+          ? (t.playerIndex ?? 0) === 0
+            ? '#8fd8ff'
+            : '#ffc2cf'
+          : TANK_COLORS[t.kind];
         const l = 0.26 + Math.random() * 0.16;
         this.push({
           kind: 'smoke',
@@ -984,14 +1038,23 @@ export class Renderer2D {
     // Wave spawn portals.
     this.drawPortals(ctx);
 
-    // Items: gentle bob + soft magnet sparkles drifting toward the player.
-    const me0 = sim.player;
+    // Items: gentle bob + soft magnet sparkles drifting toward the nearest hero.
     for (const item of sim.items) {
       const bob = Math.sin(this.time * 4.2 + item.id) * 2.5;
-      const dx = me0.x - item.x;
-      const dy = me0.y - item.y;
-      const d = Math.hypot(dx, dy);
-      if (me0.alive && d > 46 && d < 112) {
+      let target: Tank | null = null;
+      let bestDist = Infinity;
+      for (const p of sim.players) {
+        if (!p.alive) continue;
+        const dd = Math.hypot(p.x - item.x, p.y - item.y);
+        if (dd < bestDist) {
+          bestDist = dd;
+          target = p;
+        }
+      }
+      const dx = target ? target.x - item.x : 0;
+      const dy = target ? target.y - item.y : 0;
+      const d = target ? bestDist : Infinity;
+      if (target && d > 46 && d < 112) {
         ctx.save();
         const color = POWER_INFO[item.kind].color;
         for (let i = 1; i <= 3; i++) {
@@ -1054,27 +1117,29 @@ export class Renderer2D {
       if (t.alive && t.team === 'enemy' && t.aiming) this.drawAimTelegraph(ctx, t, sim);
     }
 
-    // Muzzle flash while the player's cannon is still hot.
-    const me = sim.player;
-    if (me.alive && me.cooldown > 0) {
-      const maxCd = me.rapid > 0 ? RAPID_FIRE_CD : PLAYER_FIRE_CD;
-      const heat = me.cooldown / maxCd;
+    // Muzzle flash while each hero's cannon is still hot.
+    for (const hero of sim.players) {
+      if (!hero.alive || hero.cooldown <= 0) continue;
+      const maxCd = hero.rapid > 0 ? RAPID_FIRE_CD : PLAYER_FIRE_CD;
+      const heat = hero.cooldown / maxCd;
       if (heat > 0.72) {
         const flash = (heat - 0.72) / 0.28;
-        const fx = me.x + DX[me.dir as Dir] * 25;
-        const fy = me.y + DY[me.dir as Dir] * 25;
+        const fx = hero.x + DX[hero.dir as Dir] * 25;
+        const fy = hero.y + DY[hero.dir as Dir] * 25;
         ctx.save();
-        this.drawGlow(ctx, fx, fy, 16 + flash * 16, '#8fd8ff', 0.6 * flash);
+        this.drawGlow(ctx, fx, fy, 16 + flash * 16, heroAccentOf(hero), 0.6 * flash);
         this.drawGlow(ctx, fx, fy, 7, '#ffffff', 0.95 * flash);
         ctx.restore();
       }
     }
 
-    // Tanks: enemies first, player last.
+    // Tanks: enemies first, distinct hero tanks last so they stand out.
     for (const t of sim.tanks) {
       if (t.alive && t.team === 'enemy') this.drawTank(ctx, t, false);
     }
-    if (me.alive) this.drawTank(ctx, me, true);
+    for (const t of sim.tanks) {
+      if (t.alive && t.team === 'player') this.drawHeroTank(ctx, t, sim.playerCount > 1);
+    }
 
     // Bullets: candy drops with a berry outline so they pop on the bright backdrop.
     ctx.save();
@@ -1123,7 +1188,7 @@ export class Renderer2D {
     ctx.restore();
 
     // Low-health + damage vignettes (not shaken).
-    if (me.alive && me.hp === 1) {
+    if (sim.players.some((p) => p.alive && p.hp === 1)) {
       const pulse = 0.16 + 0.06 * Math.sin(this.time * 5);
       const g = ctx.createRadialGradient(480, 270, 180, 480, 270, 560);
       g.addColorStop(0, 'rgba(255,60,120,0)');
@@ -1416,6 +1481,372 @@ export class Renderer2D {
     ctx.arc(startX + dx * length, startY + dy * length, t.kind === 'boss' ? 4.2 : 3, 0, TAU);
     ctx.fill();
     this.drawGlow(ctx, startX, startY, 14 + pulse * 12, color, 0.45);
+    ctx.restore();
+  }
+
+  /**
+ * Hero tank art used only by Player 1 / Player 2. Deliberately different from
+ * enemy tanks: wide shield hull, side armor fins, twin treads, energy cannon
+ * with gold muzzle, friendly face with smile, star/bolt emblem, rotating ground
+ * halo, rear thrusters, antenna beacon, and a P1/P2 or gold-star marker above.
+ */
+  private drawHeroTank(ctx: CanvasRenderingContext2D, t: Tank, coop: boolean): void {
+    const color = heroColorOf(t);
+    const accent = heroAccentOf(t);
+    const slot = t.playerIndex ?? 0;
+    const target = dirAngle(t.dir as Dir) + Math.PI / 2;
+    const current = this.tankAngles.get(t.id) ?? target;
+    const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+    const angle = current + delta * 0.34;
+    this.tankAngles.set(t.id, angle);
+
+    const scale = 1.16;
+    const r = t.radius * scale;
+
+    ctx.save();
+    ctx.translate(t.x, t.y);
+
+    // Ground halo: pulses beneath the hero so players read as "the good guys" instantly.
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 4 + slot * 1.7);
+    ctx.save();
+    ctx.fillStyle = rgba(color, 0.14);
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 9, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = rgba(accent, 0.58 + pulse * 0.25);
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -this.time * 24 * (slot === 0 ? 1 : -1);
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 11 + pulse * 2, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Soft candy drop shadow + hero glow.
+    ctx.fillStyle = 'rgba(20,48,92,.28)';
+    ctx.beginPath();
+    ctx.ellipse(2, 9, r * 1.18, r * 0.9, 0, 0, TAU);
+    ctx.fill();
+    this.drawGlow(ctx, 0, 0, r * 3.1, color, 0.3);
+
+    ctx.save();
+    if (t.invuln > 0 && t.shield <= 0 && Math.floor(this.time * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.62;
+    }
+    ctx.rotate(angle);
+    const pop = this.tankPop.get(t.id) ?? 0;
+    const speedNorm = Math.min(1, Math.abs(t.vel) / PLAYER_SPEED);
+    const squashY = 1 + speedNorm * 0.045 - pop * 0.11;
+    const squashX = 1 - speedNorm * 0.02 + pop * 0.075;
+    ctx.scale(scale * squashX, scale * squashY);
+
+    // Hero-only side armor fins (enemies never have these wing-like skirts).
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.beginPath();
+      ctx.moveTo(18, -14);
+      ctx.quadraticCurveTo(28, -12, 27, 4);
+      ctx.lineTo(25, 18);
+      ctx.quadraticCurveTo(21, 22, 17, 18);
+      ctx.closePath();
+      ctx.fillStyle = shade(color, -0.2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(24.5, 12.5, 2.6, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = rgba(INK, 0.8);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Wide hero treads with glowing accent lugs.
+    for (const side of [-1, 1]) {
+      const tx = side === -1 ? -25 : 12;
+      rr(ctx, tx, -24, 13, 48, 7);
+      ctx.fillStyle = '#274a7c';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.strokeStyle = rgba(accent, 0.85);
+      ctx.lineWidth = 2;
+      for (let y = -18; y <= 19; y += 7.4) {
+        ctx.beginPath();
+        ctx.moveTo(tx + 3, y);
+        ctx.lineTo(tx + 10, y);
+        ctx.stroke();
+      }
+    }
+
+    // Shield-shaped hero hull: wide rounded front, tapered rear.
+    const hullGrad = ctx.createLinearGradient(-20, -26, 18, 26);
+    hullGrad.addColorStop(0, shade(color, 0.62));
+    hullGrad.addColorStop(0.45, color);
+    hullGrad.addColorStop(1, shade(color, -0.24));
+    ctx.beginPath();
+    ctx.moveTo(0, -26);
+    ctx.quadraticCurveTo(15, -26, 19, -13);
+    ctx.lineTo(19, 10);
+    ctx.quadraticCurveTo(19, 24, 0, 26);
+    ctx.quadraticCurveTo(-19, 24, -19, 10);
+    ctx.lineTo(-19, -13);
+    ctx.quadraticCurveTo(-15, -26, 0, -26);
+    ctx.closePath();
+    ctx.fillStyle = hullGrad;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.9;
+    ctx.stroke();
+    // Ice-white trim stripe across the rear deck.
+    ctx.strokeStyle = 'rgba(255,255,255,.75)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-13, 15);
+    ctx.quadraticCurveTo(0, 21, 13, 15);
+    ctx.stroke();
+    // Glossy shine.
+    ctx.fillStyle = 'rgba(255,255,255,.42)';
+    rr(ctx, -13, -23, 26, 9, 4.5);
+    ctx.fill();
+
+    // Friendly hero face: bigger sparkly eyes, cool cheeks, tiny smile.
+    for (const ex of [-7.2, 7.2]) {
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(ex, -14, 3.8, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.beginPath();
+      ctx.arc(ex - 1.2, -15.2, 1.5, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = rgba(accent, 0.9);
+      ctx.beginPath();
+      ctx.arc(ex + 1.2, -13, 0.9, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = slot === 0 ? 'rgba(120,200,255,.65)' : 'rgba(255,190,170,.62)';
+    ctx.beginPath();
+    ctx.arc(-13, -8.5, 2.6, 0, TAU);
+    ctx.arc(13, -8.5, 2.6, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, -10.5, 3.6, 0.25 * Math.PI, 0.75 * Math.PI);
+    ctx.stroke();
+
+    // Rear-deck emblem: white star (P1) or white bolt (P2) on a navy badge.
+    ctx.save();
+    ctx.translate(0, 17.5);
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#fff6e0';
+    if (slot === 0) {
+      starPath(ctx, 0, 0, 5.2, 2.2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(1.2, -5.2);
+      ctx.lineTo(-3.2, 0.6);
+      ctx.lineTo(-0.4, 0.6);
+      ctx.lineTo(-1.6, 5.4);
+      ctx.lineTo(3.2, -1);
+      ctx.lineTo(0.4, -1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Big round turret with accent ring and emblem core.
+    const turretGrad = ctx.createRadialGradient(-4, -4, 1, 0, 1, 15);
+    turretGrad.addColorStop(0, '#ffffff');
+    turretGrad.addColorStop(0.38, shade(color, 0.2));
+    turretGrad.addColorStop(1, shade(color, -0.28));
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(0, 1, 15.6, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = turretGrad;
+    ctx.beginPath();
+    ctx.arc(0, 1, 13.4, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 1, 11, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = rgba(INK, 0.9);
+    if (slot === 0) {
+      starPath(ctx, 0, 1, 5.6, 2.4);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 1, 4.2, 0, TAU);
+      ctx.fill();
+    }
+
+    // Energy cannon barrel with glowing accent core and gold muzzle ring.
+    const barrelGrad = ctx.createLinearGradient(-5, 0, 5, 0);
+    barrelGrad.addColorStop(0, '#d7efff');
+    barrelGrad.addColorStop(0.5, '#ffffff');
+    barrelGrad.addColorStop(1, '#9cc9ee');
+    rr(ctx, -5, -42, 10, 44, 5);
+    ctx.fillStyle = barrelGrad;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    rr(ctx, -1.5, -38, 3, 26, 1.5);
+    ctx.fill();
+    rr(ctx, -7, -46, 14, 9, 4);
+    ctx.fillStyle = '#ffd166';
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Twin rear thruster lights + antenna beacon (another hero-only silhouette cue).
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = rgba(accent, 0.95);
+      ctx.beginPath();
+      ctx.arc(side * 8, 24.5, 2.8, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-14, 13);
+    ctx.lineTo(-19, 25);
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(-19, 26, 3.2, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    if (t.hitFlash > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, t.hitFlash * 4).toFixed(3)})`;
+      rr(ctx, -21, -28, 42, 56, 15);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Soap-bubble shield.
+    if (t.shield > 0) {
+      ctx.save();
+      this.drawGlow(ctx, 0, 0, r * 3.1, '#46d989', 0.3);
+      ctx.fillStyle = 'rgba(120,235,190,.16)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 12, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 12, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = '#46d989';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([9, 7]);
+      ctx.lineDashOffset = -this.time * 32;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 12, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 6, -2.4, -1.3);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Power auras orbiting the hero.
+    if (t.triple > 0 || t.rapid > 0) {
+      ctx.save();
+      if (t.triple > 0) {
+        for (let i = 0; i < 3; i++) {
+          const a = this.time * 2.6 + (i / 3) * TAU;
+          const px = Math.cos(a) * (r + 18);
+          const py = Math.sin(a) * (r + 18);
+          ctx.fillStyle = INK;
+          ctx.beginPath();
+          ctx.arc(px, py, 5, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#ffc93c';
+          ctx.beginPath();
+          ctx.arc(px, py, 3.6, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          ctx.beginPath();
+          ctx.arc(px - 1, py - 1.2, 1.2, 0, TAU);
+          ctx.fill();
+        }
+      }
+      if (t.rapid > 0) {
+        ctx.strokeStyle = '#ff8a4c';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([5, 8]);
+        ctx.lineDashOffset = this.time * 50;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 8, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Identity marker above the hero: P1/P2 pill in co-op, bouncing gold star solo.
+    ctx.save();
+    ctx.translate(t.x, t.y - r - 21);
+    if (coop) {
+      const bob = Math.sin(this.time * 3.5 + slot) * 2;
+      ctx.translate(0, bob);
+      const label = slot === 0 ? 'P1' : 'P2';
+      const w = 27;
+      ctx.fillStyle = INK;
+      rr(ctx, -w / 2 - 1.6, -10.2, w + 3.2, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = color;
+      rr(ctx, -w / 2, -8.6, w, 16.8, 8.4);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 12px Fredoka, "Arial Rounded MT Bold", "Arial Black", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, 0.6);
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.moveTo(-4, 10);
+      ctx.lineTo(0, 14.5);
+      ctx.lineTo(4, 10);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const bob = Math.sin(this.time * 3.5) * 2;
+      ctx.translate(0, bob);
+      ctx.fillStyle = INK;
+      starPath(ctx, 0, 0, 9.6, 4.3);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      starPath(ctx, 0, 0, 6.8, 3);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

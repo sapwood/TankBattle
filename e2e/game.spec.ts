@@ -207,6 +207,80 @@ test.describe('Tank Battle: Blueberry Blast', () => {
     expect(errors).toEqual([]);
   });
 
+  test('desktop: 2 player co-op drives two heroes at once with shared hearts', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Desktop keyboard co-op test');
+    const errors = await collectErrors(page);
+
+    await page.goto('/?debug=1');
+    await expect(page.locator('#btn-coop')).toBeVisible();
+    await expect(page.locator('#coop-sub')).toContainText('WASD');
+    await page.locator('#btn-coop').click();
+    await expect(page.locator('#app')).toHaveAttribute('data-state', 'playing');
+    await skipCountdown(page);
+
+    let snap = await snapshot(page);
+    expect(snap.state).toBe('playing');
+    expect(snap.players).toBe(2);
+    const p1 = { x: snap.playerX as number, y: snap.playerY as number };
+    const p2 = { x: snap.player2X as number, y: snap.player2Y as number };
+    expect(p2.x).not.toBe(p1.x);
+    await expect(page.locator('#coop-chip')).toBeVisible();
+    await expect(page.locator('#hint')).toContainText('2 Player Co-op');
+
+    // P1 (WASD) drives up while P2 (arrows) drives right at the same time.
+    await page.keyboard.down('KeyW');
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(450);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('ArrowRight');
+    snap = await snapshot(page);
+    expect(snap.playerY as number).toBeLessThan(p1.y - 20);
+    expect(snap.player2X as number).toBeGreaterThan(p2.x + 20);
+    expect(snap.playerDir).toBe(0);
+    expect(snap.player2Dir).toBe(1);
+
+    // Both heroes fire independently: P1 Space, P2 Enter.
+    await page.keyboard.down('Space');
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(140);
+    await page.keyboard.up('Space');
+    await page.keyboard.up('Enter');
+    snap = await snapshot(page);
+    expect(snap.bullets as number).toBeGreaterThan(0);
+
+    // Shared heart pool: one hit drops both heroes to 2 hearts.
+    await page.evaluate(() =>
+      (window as unknown as { __TANK_DEBUG__: { hurtPlayer(n: number): void } }).__TANK_DEBUG__.hurtPlayer(1),
+    );
+    await page.waitForTimeout(80);
+    snap = await snapshot(page);
+    expect(snap.hp).toBe(2);
+
+    // Losing the shared hearts ends the co-op run and labels the result.
+    await page.evaluate(() =>
+      (window as unknown as { __TANK_DEBUG__: { hurtPlayer(n: number): void } }).__TANK_DEBUG__.hurtPlayer(3),
+    );
+    await expect(page.locator('.screen[data-screen="result"]')).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('#result-kicker')).toHaveText('Co-op · Out of Hearts');
+
+    // Retry keeps co-op active.
+    await page.locator('#btn-result-primary').click();
+    await expect(page.locator('.screen[data-screen="result"]')).toBeHidden();
+    await skipCountdown(page);
+    snap = await snapshot(page);
+    expect(snap.state).toBe('playing');
+    expect(snap.players).toBe(2);
+    expect(snap.hp).toBe(3);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.screen[data-screen="pause"]')).toBeVisible();
+    await page.locator('#btn-quit').click();
+    await expect(page.locator('.screen[data-screen="menu"]')).toBeVisible();
+    await expect(page.locator('#btn-coop')).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
   test('desktop: endless survival tracks waves, ends on death, and saves the best run', async ({
     page,
     isMobile,

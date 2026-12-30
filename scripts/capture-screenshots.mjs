@@ -95,6 +95,23 @@ const shot = (page, name) => page.screenshot({ path: `${OUT_DIR}/${name}.png` })
   await page.waitForTimeout(400);
   await shot(page, 'desktop-result-endless');
 
+  // Two-player co-op action frame: both hero tanks moving and firing.
+  await page.goto(`${BASE_URL}/?debug=1`);
+  await waitForFonts(page);
+  await page.evaluate(() => window.__TANK_DEBUG__.startLevel(0, 2));
+  await skipCountdown(page);
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(520);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.down('Space');
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(420);
+  await shot(page, 'desktop-coop');
+  await page.keyboard.up('Space');
+  await page.keyboard.up('Enter');
+
   // Daily Challenge: seeded arena frame + daily result card.
   await page.goto(`${BASE_URL}/?debug=1`);
   await waitForFonts(page);

@@ -17,6 +17,7 @@ export type SettingsReturn = 'menu' | 'pause';
 export interface HudModel {
   levelIndex: number;
   mode: SimMode;
+  coop?: boolean;
   wave: number;
   totalWaves: number;
   score: number;
@@ -31,6 +32,7 @@ export interface HudModel {
 
 export interface ResultView {
   levelIndex: number;
+  coop?: boolean;
   result: LevelResult;
   isFinal: boolean;
   newBestStars: boolean;
@@ -45,6 +47,7 @@ export interface ResultView {
 
 export interface UIBindings {
   onPlay(): void;
+  onCoop(): void;
   onEndless(): void;
   onDaily(): void;
   onPickLevel(index: number): void;
@@ -128,6 +131,8 @@ export class GameUI {
   private readonly btnPlay = byId<HTMLButtonElement>('btn-play');
   private readonly playLabel = byId<HTMLElement>('play-label');
   private readonly playSub = byId<HTMLElement>('play-sub');
+  private readonly btnCoop = byId<HTMLButtonElement>('btn-coop');
+  private readonly coopSub = byId<HTMLElement>('coop-sub');
   private readonly btnEndless = byId<HTMLButtonElement>('btn-endless');
   private readonly endlessBest = byId<HTMLElement>('endless-best');
   private readonly btnDaily = byId<HTMLButtonElement>('btn-daily');
@@ -187,6 +192,7 @@ export class GameUI {
   private readonly scoreEl = byId<HTMLElement>('score');
   private readonly comboEl = byId<HTMLElement>('combo-chip');
   private readonly waveChip = byId<HTMLElement>('wave-chip');
+  private readonly coopChip = byId<HTMLElement>('coop-chip');
   private readonly heartsEl = byId<HTMLElement>('hearts');
   private readonly buffsEl = byId<HTMLElement>('buffs');
   private readonly worldDot = byId<HTMLElement>('world-dot');
@@ -214,6 +220,7 @@ export class GameUI {
   private scoreSig = '';
   private comboSig = '';
   private waveSig = '';
+  private coopSig = false;
   private bossSig = '';
   private bossPctSig = '';
   private muteSig = '';
@@ -246,6 +253,7 @@ export class GameUI {
     };
 
     bind(this.btnPlay, () => this.b.onPlay());
+    bind(this.btnCoop, () => this.b.onCoop());
     bind(this.btnEndless, () => this.b.onEndless());
     bind(this.btnDaily, () => this.b.onDaily());
     bind(this.btnLevels, () => this.b.onLevels());
@@ -463,6 +471,7 @@ export class GameUI {
     const def = getLevel(index);
     this.playLabel.textContent = started ? 'Continue Adventure' : 'Start Adventure';
     this.playSub.textContent = `Level ${def.id} · ${def.name}`;
+    this.coopSub.textContent = `P1 WASD + Space · P2 Arrows + Enter`;
     this.endlessBest.textContent =
       save.endlessBest > 0 ? `Best ${formatNumber(save.endlessBest)}` : 'How long can you last?';
     const today = dayKey();
@@ -666,7 +675,11 @@ export class GameUI {
       : `I'm training to become a Blueberry Blast ace — ${result.kills}/${result.totalEnemies} enemies popped and ${formatNumber(result.score)} points!`;
 
     if (result.won) {
-      this.resultKicker.textContent = isFinal ? 'Campaign Complete' : `Level ${def.id} Complete`;
+      this.resultKicker.textContent = isFinal
+        ? view.coop
+          ? 'Co-op Campaign Complete'
+          : 'Campaign Complete'
+        : `${view.coop ? 'Co-op · ' : ''}Level ${def.id} Complete`;
       this.resultTitle.textContent = isFinal ? 'Arena Champion!' : 'Arena Cleared!';
       for (let i = 0; i < 3; i++) {
         const star = document.createElement('span');
@@ -744,7 +757,7 @@ export class GameUI {
         };
       }
     } else {
-      this.resultKicker.textContent = 'Out of Hearts';
+      this.resultKicker.textContent = view.coop ? 'Co-op · Out of Hearts' : 'Out of Hearts';
       this.resultTitle.textContent = 'Tank Needs a Tune-Up';
       for (let i = 0; i < 3; i++) {
         const star = document.createElement('span');
@@ -789,6 +802,8 @@ export class GameUI {
     this.bossPctSig = '';
     this.bossBar.hidden = true;
     this.comboEl.hidden = true;
+    this.coopChip.hidden = true;
+    this.coopSig = false;
   }
 
   setLevelHeader(levelIndex: number, mode: SimMode = 'campaign'): void {
@@ -863,6 +878,13 @@ export class GameUI {
       const label = `${Math.ceil(entry.time)}s`;
       if (ref.time.textContent !== label) ref.time.textContent = label;
     });
+
+    // Co-op indicator.
+    const coop = Boolean(model.coop);
+    if (coop !== this.coopSig) {
+      this.coopSig = coop;
+      this.coopChip.hidden = !coop;
+    }
 
     // Wave indicator.
     const arcade = model.mode !== 'campaign';

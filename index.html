@@ -98,6 +98,9 @@
         <path d="M12 2.5 7 7.5h3v7h4v-7h3L12 2.5z" />
         <path d="M5 11v8.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11h-2v8H7v-8H5z" />
       </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.5 1a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6zM3 20c0-3 2.7-5 6-5s6 2 6 5v1H3v-1zm13.5-4c2.4.3 4.5 1.9 4.5 4v1h-3v-1c0-1.5-.6-2.9-1.5-4z" />
+      </symbol>
     </svg>
 
     <div id="app" data-state="menu">
@@ -116,6 +119,7 @@
             <div class="hearts-row">
               <div class="hearts" id="hearts" role="img" aria-label="Hearts remaining"></div>
               <span class="wave-chip" id="wave-chip" aria-label="Wave">WAVE 1/3</span>
+              <span class="coop-chip" id="coop-chip" hidden>CO-OP</span>
             </div>
             <div class="buffs" id="buffs" aria-label="Active power-ups"></div>
           </div>
@@ -190,6 +194,15 @@
                 <span class="btn-play-text">
                   <strong id="play-label">Start Adventure</strong>
                   <small id="play-sub">Level 1 · Sugar Spark</small>
+                </span>
+                <svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </button>
+
+              <button type="button" class="btn btn-secondary btn-coop" id="btn-coop">
+                <span class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg></span>
+                <span class="btn-play-text">
+                  <strong>2 Player Co-op</strong>
+                  <small id="coop-sub">Same keyboard · P1 WASD+Space · P2 Arrows+Enter</small>
                 </span>
                 <svg class="icon icon-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
               </button>
@@ -284,8 +297,10 @@
                   <li><span><kbd>ESC</kbd> or <kbd>P</kbd></span><em>Pause</em></li>
                   <li><span>Left pad + <strong>FIRE</strong></span><em>Touch</em></li>
                   <li><span>Stick / D-pad + <strong>A</strong></span><em>Gamepad</em></li>
+                  <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>SPACE</kbd>/<kbd>F</kbd></span><em>Co-op Player 1</em></li>
+                  <li><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> + <kbd>ENTER</kbd></span><em>Co-op Player 2</em></li>
                 </ul>
-                <p class="howto-tip">Drive with a soft, snappy arcade feel: tap a direction and you turn right away. Nearby power-ups drift toward you!</p>
+                <p class="howto-tip">Solo: arrows or WASD + Space. In 2 Player Co-op, Player 1 is the blue star hero (WASD + Space/F) and Player 2 is the coral bolt hero (Arrows + Enter) — or plug in two gamepads. Partners share hearts and power-ups!</p>
               </article>
 
               <article class="howto-card">

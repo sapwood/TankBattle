@@ -2823,3 +2823,54 @@ body.is-touch .stage {
 .brand-tagline {
   margin-top: 12px;
 }
+
+/* Co-op mode */
+
+.btn-coop {
+  background: linear-gradient(180deg, #ffffff, #fff1f4);
+  border: 2px solid #ffc2cf;
+  color: var(--berry);
+  box-shadow:
+    0 4px 0 rgba(255, 120, 150, 0.5),
+    0 8px 18px rgba(200, 60, 100, 0.12);
+}
+
+.btn-coop .btn-icon {
+  background: #ffe1e7;
+  border: 1.5px solid #ffc2cf;
+  color: #e0355e;
+}
+
+.btn-coop .btn-play-text small {
+  color: var(--plum);
+}
+
+.btn-coop:hover {
+  border-color: #ff9ab0;
+  background: linear-gradient(180deg, #ffffff, #fff0f4);
+  box-shadow:
+    0 5px 0 rgba(255, 120, 150, 0.6),
+    0 12px 24px rgba(255, 80, 120, 0.22);
+}
+
+.coop-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ff4f7b;
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(180, 40, 80, 0.35);
+}
+
+body.is-coop .hearts-row .wave-chip {
+  border-color: #ffb9c8;
+  color: #c92a55;
+}

@@ -42,6 +42,8 @@ export interface Tank {
   aiTimer: number;
   mineTimer: number;
   enraged: boolean;
+  /** 0 for Player 1, 1 for Player 2; only set on player tanks. */
+  playerIndex?: 0 | 1;
 }
 
 export interface Wall {
@@ -107,11 +109,20 @@ export interface SimInput {
 }
 
 export type SimEvent =
-  | { type: 'shoot'; team: Team; x: number; y: number; dir: Dir; kind: TankKind }
+  | { type: 'shoot'; team: Team; x: number; y: number; dir: Dir; kind: TankKind; playerIndex?: 0 | 1 }
   | { type: 'enemyAim'; x: number; y: number; dir: Dir; kind: TankKind; duration: number }
   | { type: 'bulletImpact'; x: number; y: number; steel: boolean }
   | { type: 'brickDestroyed'; x: number; y: number; byPlayer: boolean }
-  | { type: 'tankHit'; x: number; y: number; team: Team; kind: TankKind; shielded: boolean; hp: number }
+  | {
+      type: 'tankHit';
+      x: number;
+      y: number;
+      team: Team;
+      kind: TankKind;
+      shielded: boolean;
+      hp: number;
+      playerIndex?: 0 | 1;
+    }
   | {
       type: 'tankDestroyed';
       x: number;
@@ -121,8 +132,9 @@ export type SimEvent =
       points: number;
       combo: number;
       mult: number;
+      playerIndex?: 0 | 1;
     }
-  | { type: 'playerHurt'; x: number; y: number }
+  | { type: 'playerHurt'; x: number; y: number; playerIndex?: 0 | 1 }
   | { type: 'pickup'; x: number; y: number; kind: PowerKind }
   | { type: 'itemSpawned'; x: number; y: number; kind: PowerKind }
   | { type: 'bomb'; x: number; y: number }

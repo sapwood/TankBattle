@@ -22,6 +22,7 @@ import {
   MINE_FUSE,
   PLAYER_ACCEL,
   PLAYER_BRAKE,
+  PLAYER_BULLET_COLORS,
   PLAYER_COAST,
   PLAYER_MAGNET_RADIUS,
   PLAYER_MAGNET_SPEED,
@@ -67,6 +68,8 @@ export interface SimOptions {
   mode?: SimMode;
   /** Rotates the arena order in Endless / Daily runs so each run opens somewhere new. */
   arenaOffset?: number;
+  /** 1 for solo play, 2 for local two-player co-op. */
+  players?: 1 | 2;
 }
 
 type DamageSource = 'bullet' | 'bomb' | 'mine' | 'debug';
@@ -146,7 +149,9 @@ export class GameSim {
 
   private readonly rng: () => number;
   private readonly arenaOffset: number;
-  private readonly playerTank: Tank;
+  private readonly playerTanks: Tank[] = [];
+  /** Number of active player tanks (1 solo, 2 co-op). */
+  readonly playerCount: number;
   private nextId = 1;
   private bossSpawn = { x: CELL * 7.5, y: CELL / 2 };
   private spawnSlots: Array<{ x: number; y: number }> = [];
@@ -158,39 +163,44 @@ export class GameSim {
     this.level = getLevel(this.levelIndex);
     this.rng = opts.rng ?? Math.random;
     this.arenaOffset = Math.abs(Math.round(opts.arenaOffset ?? 0));
+    this.playerCount = opts.players === 2 ? 2 : 1;
 
-    this.playerTank = {
-      id: this.nextId++,
-      team: 'player',
-      kind: 'player',
-      x: CELL * 7.5,
-      y: CELL * 8.5,
-      dir: 0,
-      moveDir: 0,
-      vel: 0,
-      turnTimer: 0,
-      pendingDir: -1,
-      hp: START_HEARTS,
-      maxHp: MAX_HEARTS,
-      radius: TANK_RADIUS,
-      speed: PLAYER_SPEED,
-      cooldown: 0,
-      invuln: 2.0,
-      hitFlash: 0,
-      alive: true,
-      triple: 0,
-      rapid: 0,
-      shield: 0,
-      fireTimer: 0,
-      aiming: false,
-      aimTimer: 0,
-      aimDir: 0,
-      aiDir: 0,
-      aiTimer: 0,
-      mineTimer: 0,
-      enraged: false,
-    };
-    this.tanks.push(this.playerTank);
+    for (let i = 0; i < this.playerCount; i++) {
+      const tank: Tank = {
+        id: this.nextId++,
+        team: 'player',
+        kind: 'player',
+        playerIndex: i === 0 ? 0 : 1,
+        x: CELL * 7.5,
+        y: CELL * 8.5,
+        dir: 0,
+        moveDir: 0,
+        vel: 0,
+        turnTimer: 0,
+        pendingDir: -1,
+        hp: START_HEARTS,
+        maxHp: MAX_HEARTS,
+        radius: TANK_RADIUS,
+        speed: PLAYER_SPEED,
+        cooldown: 0,
+        invuln: 2.0,
+        hitFlash: 0,
+        alive: true,
+        triple: 0,
+        rapid: 0,
+        shield: 0,
+        fireTimer: 0,
+        aiming: false,
+        aimTimer: 0,
+        aimDir: 0,
+        aiDir: 0,
+        aiTimer: 0,
+        mineTimer: 0,
+        enraged: false,
+      };
+      this.playerTanks.push(tank);
+      this.tanks.push(tank);
+    }
 
     this.buildArena(this.level, true);
     if (this.mode === 'campaign') {
@@ -204,7 +214,15 @@ export class GameSim {
   }
 
   get player(): Tank {
-    return this.playerTank;
+    return this.playerTanks[0];
+  }
+
+  get player2(): Tank | null {
+    return this.playerTanks[1] ?? null;
+  }
+
+  get players(): readonly Tank[] {
+    return this.playerTanks;
   }
 
   get boss(): Tank | null {
@@ -216,7 +234,7 @@ export class GameSim {
   }
 
   get buffs() {
-    const p = this.playerTank;
+    const p = this.player;
     return { triple: p.triple, rapid: p.rapid, shield: p.shield };
   }
 
@@ -253,6 +271,21 @@ export class GameSim {
 
   private chance(p: number): boolean {
     return this.rand() < p;
+  }
+
+  /** Closest living player tank; enemies split their attention between co-op partners. */
+  private nearestPlayer(x: number, y: number): Tank | null {
+    let best: Tank | null = null;
+    let bestDist = Infinity;
+    for (const p of this.playerTanks) {
+      if (!p.alive) continue;
+      const d = dist(x, y, p.x, p.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    return best;
   }
 
   private wallAtCell(col: number, row: number): Wall | undefined {
@@ -346,13 +379,26 @@ export class GameSim {
     if (this.spawnSlots.length === 0) this.spawnSlots.push({ x: CELL * 7.5, y: CELL / 2 });
 
     if (placePlayer) {
-      this.playerTank.x = spawn.x;
-      this.playerTank.y = spawn.y;
-      this.playerTank.dir = 0;
-      this.playerTank.moveDir = 0;
-      this.playerTank.vel = 0;
-      this.playerTank.pendingDir = -1;
-      this.playerTank.turnTimer = 0;
+      this.playerTanks.forEach((tank, i) => {
+        let x = spawn.x;
+        if (i > 0) {
+          const leftX = spawn.x - CELL;
+          const leftCol = Math.floor(leftX / CELL);
+          const row = Math.floor(spawn.y / CELL);
+          const leftFree = leftX >= TANK_RADIUS + 6 && !this.wallAtCell(leftCol, row);
+          const rightX = spawn.x + CELL;
+          const rightCol = Math.floor(rightX / CELL);
+          const rightFree = rightX <= VIEW_W - TANK_RADIUS - 6 && !this.wallAtCell(rightCol, row);
+          x = leftFree ? leftX : rightFree ? rightX : spawn.x;
+        }
+        tank.x = x;
+        tank.y = spawn.y;
+        tank.dir = 0;
+        tank.moveDir = 0;
+        tank.vel = 0;
+        tank.pendingDir = -1;
+        tank.turnTimer = 0;
+      });
     }
   }
 
@@ -469,12 +515,11 @@ export class GameSim {
   // ------------------------------------------------------------- wave plumbing
 
   private pickSpawnSlot(index: number, used: Array<{ x: number; y: number }>): { x: number; y: number } {
-    const p = this.playerTank;
     const slots = this.spawnSlots;
     for (let k = 0; k < slots.length; k++) {
       const slot = slots[(index + k) % slots.length];
       if (used.some((u) => dist(u.x, u.y, slot.x, slot.y) < 24)) continue;
-      if (dist(slot.x, slot.y, p.x, p.y) < 86) continue;
+      if (this.playerTanks.some((p) => p.alive && dist(slot.x, slot.y, p.x, p.y) < 86)) continue;
       if (this.tanks.some((t) => t.alive && dist(t.x, t.y, slot.x, slot.y) < t.radius + TANK_RADIUS + 8)) continue;
       return slot;
     }
@@ -482,9 +527,8 @@ export class GameSim {
   }
 
   private pickBossSlot(used: Array<{ x: number; y: number }>): { x: number; y: number } {
-    const p = this.playerTank;
     const preferred = this.bossSpawn;
-    if (dist(preferred.x, preferred.y, p.x, p.y) >= 120) return preferred;
+    if (this.playerTanks.every((p) => dist(preferred.x, preferred.y, p.x, p.y) >= 120)) return preferred;
     return this.pickSpawnSlot(0, used);
   }
 
@@ -517,16 +561,17 @@ export class GameSim {
   }
 
   private enterEndlessArena(arenaIndex: number): void {
-    const p = this.playerTank;
     this.levelIndex = arenaIndex;
     this.level = getLevel(arenaIndex);
     this.buildArena(this.level, true);
-    p.invuln = Math.max(p.invuln, 1.6);
-    p.vel = 0;
-    p.pendingDir = -1;
-    p.turnTimer = 0;
-    p.dir = 0;
-    p.moveDir = 0;
+    for (const p of this.playerTanks) {
+      p.invuln = Math.max(p.invuln, 1.6);
+      p.vel = 0;
+      p.pendingDir = -1;
+      p.turnTimer = 0;
+      p.dir = 0;
+      p.moveDir = 0;
+    }
     this.bullets = [];
     this.mines = [];
     this.items = [];
@@ -594,8 +639,10 @@ export class GameSim {
   }
 
   private dropSupply(): void {
-    const p = this.playerTank;
-    const candidates = this.openCells.filter((c) => dist(c.x, c.y, p.x, p.y) > 110 && c.y > CELL * 0.8);
+    const p = this.player;
+    const candidates = this.openCells.filter(
+      (c) => this.playerTanks.every((pl) => dist(c.x, c.y, pl.x, pl.y) > 110) && c.y > CELL * 0.8,
+    );
     const pool = candidates.length > 0 ? candidates : this.openCells;
     const spot = pool.length > 0 ? pool[Math.floor(this.rand() * pool.length)] : { x: p.x, y: p.y };
 
@@ -643,8 +690,9 @@ export class GameSim {
 
   // ------------------------------------------------------------------- update
 
-  update(rawDt: number, input: SimInput): void {
+  update(rawDt: number, input: SimInput | SimInput[]): void {
     if (this.phase !== 'playing') return;
+    const inputs = Array.isArray(input) ? input : [input];
     const dt = clamp(rawDt, 0, 0.05);
     if (dt <= 0) return;
 
@@ -663,7 +711,7 @@ export class GameSim {
         if (!tank.alive) continue;
         tank.invuln = Math.max(0, tank.invuln - dt);
         tank.hitFlash = Math.max(0, tank.hitFlash - dt);
-        if (tank.team === 'player') this.updatePlayer(tank, dt, input);
+        if (tank.team === 'player') this.updatePlayer(tank, dt, inputs);
       }
       if (this.phase === 'playing') this.updateBullets(dt);
       if (this.phase === 'playing') this.updateMines(dt);
@@ -691,7 +739,7 @@ export class GameSim {
       if (!tank.alive) continue;
       tank.invuln = Math.max(0, tank.invuln - dt);
       tank.hitFlash = Math.max(0, tank.hitFlash - dt);
-      if (tank.team === 'player') this.updatePlayer(tank, dt, input);
+      if (tank.team === 'player') this.updatePlayer(tank, dt, inputs);
       else this.updateEnemy(tank, dt);
       if (this.phase !== 'playing') break;
     }
@@ -702,12 +750,13 @@ export class GameSim {
     if (this.phase === 'playing') this.checkWaveProgress();
   }
 
-  private updatePlayer(t: Tank, dt: number, input: SimInput): void {
+  private updatePlayer(t: Tank, dt: number, inputs: SimInput[]): void {
     t.cooldown = Math.max(0, t.cooldown - dt);
     t.triple = Math.max(0, t.triple - dt);
     t.rapid = Math.max(0, t.rapid - dt);
     t.shield = Math.max(0, t.shield - dt);
 
+    const input = inputs[t.playerIndex ?? 0] ?? inputs[0] ?? { dir: -1, fire: false };
     this.driveTank(t, input.dir, dt, this.playerDrive(t.speed));
     if (input.fire) this.tryPlayerFire(t);
   }
@@ -719,6 +768,8 @@ export class GameSim {
     const offsets = t.triple > 0 ? [-0.24, 0, 0.24] : [0];
     const mx = t.x + DX[t.dir] * 28;
     const my = t.y + DY[t.dir] * 28;
+    const playerIndex = t.playerIndex ?? 0;
+    const bulletColor = PLAYER_BULLET_COLORS[playerIndex] ?? PLAYER_BULLET_COLORS[0];
     for (const offset of offsets) {
       const angle = base + offset;
       this.bullets.push({
@@ -729,12 +780,20 @@ export class GameSim {
         vy: Math.sin(angle) * BULLET_SPEED,
         team: 'player',
         radius: 5,
-        color: '#ffb703',
+        color: bulletColor,
         boss: false,
         alive: true,
       });
     }
-    this.events.push({ type: 'shoot', team: 'player', x: mx, y: my, dir: t.dir, kind: 'player' });
+    this.events.push({
+      type: 'shoot',
+      team: 'player',
+      x: mx,
+      y: my,
+      dir: t.dir,
+      kind: 'player',
+      playerIndex,
+    });
   }
 
   private enemyBulletCount(): number {
@@ -776,8 +835,8 @@ export class GameSim {
     }
 
     t.fireTimer -= dt;
-    const p = this.playerTank;
-    if (t.fireTimer <= 0 && p.alive) {
+    const p = this.nearestPlayer(t.x, t.y);
+    if (t.fireTimer <= 0 && p) {
       const aim = this.findAimDirection(t, p);
       if (aim !== null && this.hasLineOfSight(t.x, t.y, p.x, p.y)) {
         if (this.enemyBulletCount() < this.bulletCap()) {
@@ -856,7 +915,8 @@ export class GameSim {
 
   private bfsDirection(t: Tank): Dir | null {
     const start = this.cellOf(t.x, t.y);
-    const p = this.playerTank;
+    const p = this.nearestPlayer(t.x, t.y);
+    if (!p) return null;
     const target = this.cellOf(p.x, p.y);
     if (start.col === target.col && start.row === target.row) {
       return this.dominantDirection(t.x, t.y, p.x, p.y);
@@ -1058,6 +1118,7 @@ export class GameSim {
           kind: 'player',
           shielded: true,
           hp: t.hp,
+          playerIndex: t.playerIndex,
         });
         return;
       }
@@ -1069,6 +1130,9 @@ export class GameSim {
     t.hitFlash = 0.14;
 
     if (t.team === 'player') {
+      // Co-op partners share one heart pool so either hero taking a hit costs a heart.
+      const sharedHp = Math.max(0, t.hp);
+      for (const mate of this.playerTanks) mate.hp = sharedHp;
       t.invuln = 1.8;
       this.heartsLost++;
       this.combo = 0;
@@ -1076,9 +1140,8 @@ export class GameSim {
       t.vel = 0;
       t.pendingDir = -1;
       t.turnTimer = 0;
-      this.events.push({ type: 'playerHurt', x: t.x, y: t.y });
-      if (t.hp <= 0) {
-        t.hp = 0;
+      this.events.push({ type: 'playerHurt', x: t.x, y: t.y, playerIndex: t.playerIndex });
+      if (sharedHp <= 0) {
         this.killTank(t);
         return;
       }
@@ -1089,7 +1152,8 @@ export class GameSim {
         team: 'player',
         kind: 'player',
         shielded: false,
-        hp: t.hp,
+        hp: sharedHp,
+        playerIndex: t.playerIndex,
       });
       return;
     }
@@ -1127,7 +1191,9 @@ export class GameSim {
         points: 0,
         combo: 0,
         mult: 1,
+        playerIndex: t.playerIndex,
       });
+      for (const mate of this.playerTanks) mate.alive = false;
       this.finish(false);
       return;
     }
@@ -1164,14 +1230,14 @@ export class GameSim {
     if (this.items.length >= MAX_ITEMS || !this.chance(0.36)) return;
     const roll = this.rand();
     let kind: PowerKind;
-    const lowHealth = this.playerTank.hp <= 1;
+    const lowHealth = this.player.hp <= 1;
     if (roll < 0.26) kind = 'triple';
     else if (roll < 0.52) kind = 'rapid';
     else if (roll < 0.76) kind = 'shield';
     else if (roll < 0.88) kind = 'bomb';
     else kind = 'life';
     if (lowHealth && kind !== 'life' && this.chance(0.35)) kind = 'life';
-    if (kind === 'life' && this.playerTank.hp >= MAX_HEARTS) kind = 'shield';
+    if (kind === 'life' && this.player.hp >= MAX_HEARTS) kind = 'shield';
 
     this.items.push({ id: this.nextId++, kind, x, y, life: ITEM_LIFETIME });
     this.events.push({ type: 'itemSpawned', x, y, kind });
@@ -1198,33 +1264,33 @@ export class GameSim {
         }
       }
       this.walls = survivors;
-      const p = this.playerTank;
-      if (p.alive && dist(p.x, p.y, m.x, m.y) <= 82) {
-        this.damageTank(p, 1, 'mine');
+      for (const p of this.playerTanks) {
+        if (p.alive && dist(p.x, p.y, m.x, m.y) <= 82) {
+          this.damageTank(p, 1, 'mine');
+          if (this.phase !== 'playing') break;
+        }
       }
     }
     this.mines = this.mines.filter((m) => m.timer > 0);
   }
 
   private updateItems(dt: number): void {
-    const p = this.playerTank;
     for (const item of this.items) item.life -= dt;
-    if (p.alive) {
-      for (const item of this.items) {
-        if (item.life <= 0) continue;
-        let d = dist(p.x, p.y, item.x, item.y);
-        // Soft magnet: nearby pickups drift toward the player so grabbing them feels generous.
-        if (d > 40 && d <= PLAYER_MAGNET_RADIUS) {
-          const pull = Math.min(d - 12, PLAYER_MAGNET_SPEED * dt);
-          item.x += ((p.x - item.x) / d) * pull;
-          item.y += ((p.y - item.y) / d) * pull;
-          d = dist(p.x, p.y, item.x, item.y);
-        }
-        if (d <= 40) {
-          item.life = 0;
-          this.applyPickup(p, item);
-          if (this.phase !== 'playing') break;
-        }
+    for (const item of this.items) {
+      if (item.life <= 0 || this.phase !== 'playing') continue;
+      const p = this.nearestPlayer(item.x, item.y);
+      if (!p) continue;
+      let d = dist(p.x, p.y, item.x, item.y);
+      // Soft magnet: nearby pickups drift toward the closest player so grabbing them feels generous.
+      if (d > 40 && d <= PLAYER_MAGNET_RADIUS) {
+        const pull = Math.min(d - 12, PLAYER_MAGNET_SPEED * dt);
+        item.x += ((p.x - item.x) / d) * pull;
+        item.y += ((p.y - item.y) / d) * pull;
+        d = dist(p.x, p.y, item.x, item.y);
+      }
+      if (d <= 40) {
+        item.life = 0;
+        this.applyPickup(p, item);
       }
     }
     this.items = this.items.filter((item) => item.life > 0);
@@ -1232,10 +1298,17 @@ export class GameSim {
 
   private applyPickup(p: Tank, item: Item): void {
     const info = POWER_INFO[item.kind];
-    if (item.kind === 'triple') p.triple = Math.max(p.triple, info.duration);
-    else if (item.kind === 'rapid') p.rapid = Math.max(p.rapid, info.duration);
-    else if (item.kind === 'shield') p.shield = Math.max(p.shield, info.duration);
-    else if (item.kind === 'life') p.hp = Math.min(MAX_HEARTS, p.hp + 1);
+    if (item.kind === 'triple' || item.kind === 'rapid' || item.kind === 'shield') {
+      // Co-op teams share power-ups so both heroes feel the reward.
+      for (const mate of this.playerTanks) {
+        if (!mate.alive) continue;
+        if (item.kind === 'triple') mate.triple = Math.max(mate.triple, info.duration);
+        else if (item.kind === 'rapid') mate.rapid = Math.max(mate.rapid, info.duration);
+        else mate.shield = Math.max(mate.shield, info.duration);
+      }
+    } else if (item.kind === 'life') {
+      for (const mate of this.playerTanks) mate.hp = Math.min(MAX_HEARTS, mate.hp + 1);
+    }
 
     this.score += 50;
     this.events.push({ type: 'pickup', x: item.x, y: item.y, kind: item.kind });
@@ -1360,13 +1433,13 @@ export class GameSim {
   /** QA-only: remove invulnerability/shield and hurt the player. Exposed via ?debug=1. */
   debugHurtPlayer(amount = 1): void {
     if (this.phase !== 'playing') return;
-    const p = this.playerTank;
-    p.invuln = 0;
-    p.shield = 0;
+    const p = this.player;
     const steps = Math.max(1, Math.round(amount));
     for (let i = 0; i < steps; i++) {
-      p.invuln = 0;
-      p.shield = 0;
+      for (const pl of this.playerTanks) {
+        pl.invuln = 0;
+        pl.shield = 0;
+      }
       this.damageTank(p, 1, 'debug');
       if (this.phase !== 'playing') break;
     }

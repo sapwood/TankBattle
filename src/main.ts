@@ -70,6 +70,7 @@ function init(): void {
   let sim: GameSim | null = null;
   let currentLevel = 0;
   let runMode: SimMode = 'campaign';
+  let playerCount: 1 | 2 = 1;
   let currentDailyKey = dayKey();
 
   let countdown = 0;
@@ -108,14 +109,15 @@ function init(): void {
   // ----------------------------------------------------------------------- UI
 
   const ui = new GameUI({
-    onPlay: () => startLevel(Math.min(save.unlockedLevel, LEVELS.length - 1)),
+    onPlay: () => startLevel(Math.min(save.unlockedLevel, LEVELS.length - 1), 1),
+    onCoop: () => startCoop(),
     onEndless: () => startEndless(),
     onDaily: () => startDaily(),
-    onPickLevel: (index) => startLevel(index),
+    onPickLevel: (index) => startLevel(index, 1),
     onResume: () => resumeGame(),
     onRestart: () => restartCurrent(),
     onRetry: () => restartCurrent(),
-    onNext: () => startLevel(Math.min(LEVELS.length - 1, currentLevel + 1)),
+    onNext: () => startLevel(Math.min(LEVELS.length - 1, currentLevel + 1), playerCount),
     onQuit: () => showMenu(),
     onShowMenu: () => showMenu(),
     onLevels: () => openLevels(),
@@ -145,6 +147,7 @@ function init(): void {
         if (state === 'playing' && !ending) pauseGame();
       },
       onAnyInteraction: () => audio.unlock(),
+      getPlayerCount: () => playerCount,
     },
   );
 
@@ -173,6 +176,7 @@ function init(): void {
     return {
       levelIndex: s.levelIndex,
       mode: s.mode,
+      coop: s.playerCount > 1,
       wave: s.wave,
       totalWaves: s.totalWaves,
       score: s.score,
@@ -248,6 +252,8 @@ function init(): void {
   function beginRun(next: GameSim, levelIndex: number, mode: SimMode): void {
     sim = next;
     runMode = mode;
+    playerCount = next.playerCount === 2 ? 2 : 1;
+    document.body.classList.toggle('is-coop', playerCount === 2);
     renderer.reset();
     renderer.setPreferences(effectiveMotion(), save.settings.screenShake);
     ui.resetHud();
@@ -271,7 +277,14 @@ function init(): void {
     audio.startMusic();
     ui.updateHud(buildHudModel(next), isMuted());
 
-    if (!save.tutorialSeen && (mode !== 'campaign' || levelIndex === 0)) {
+    if (playerCount === 2) {
+      hintVisible = true;
+      ui.showHint(
+        isTouch
+          ? 'Co-op needs a keyboard or two gamepads · P1: WASD + SPACE · P2: Arrows + ENTER'
+          : '2 Player Co-op! P1: WASD + SPACE/F · P2: Arrow keys + ENTER',
+      );
+    } else if (!save.tutorialSeen && (mode !== 'campaign' || levelIndex === 0)) {
       hintVisible = true;
       ui.showHint(
         isTouch
@@ -281,9 +294,13 @@ function init(): void {
     }
   }
 
-  function startLevel(index: number): void {
+  function startLevel(index: number, players: 1 | 2 = 1): void {
     currentLevel = Math.max(0, Math.min(LEVELS.length - 1, Math.round(index)));
-    beginRun(new GameSim(currentLevel), currentLevel, 'campaign');
+    beginRun(new GameSim(currentLevel, { players }), currentLevel, 'campaign');
+  }
+
+  function startCoop(): void {
+    startLevel(Math.min(save.unlockedLevel, LEVELS.length - 1), 2);
   }
 
   function startEndless(): void {
@@ -309,7 +326,7 @@ function init(): void {
   function restartCurrent(): void {
     if (runMode === 'endless') startEndless();
     else if (runMode === 'daily') startDaily();
-    else startLevel(currentLevel);
+    else startLevel(currentLevel, playerCount);
   }
 
   function dismissHint(): void {
@@ -474,6 +491,7 @@ function init(): void {
 
     const view: ResultView = {
       levelIndex: index,
+      coop: result.mode === 'campaign' && playerCount === 2,
       result,
       isFinal: result.mode === 'campaign' && result.won && index === LEVELS.length - 1,
       newBestStars,
@@ -565,13 +583,13 @@ function init(): void {
         return;
       }
 
-      const inputState = input.getState();
+      const inputStates = input.getStates();
       if (state !== 'playing' || !sim) return; // Pause requested by gamepad during polling.
 
-      if (hintVisible && (inputState.dir >= 0 || inputState.fire)) dismissHint();
+      if (hintVisible && inputStates.some((s) => s.dir >= 0 || s.fire)) dismissHint();
 
       const activeSim = sim;
-      activeSim.update(dt, inputState);
+      activeSim.update(dt, inputStates);
       const events = activeSim.consumeEvents();
       if (events.length > 0) handleEvents(events, activeSim);
 
@@ -639,6 +657,11 @@ function init(): void {
         playerDir: sim?.player.dir ?? -1,
         moveDir: sim?.player.moveDir ?? -1,
         vel: sim?.player.vel ?? 0,
+        players: sim?.playerCount ?? playerCount,
+        player2X: sim?.player2?.x ?? null,
+        player2Y: sim?.player2?.y ?? null,
+        player2Dir: sim?.player2?.dir ?? null,
+        player2Vel: sim?.player2?.vel ?? null,
         bullets: sim?.bullets.length ?? 0,
         enemies: sim?.enemiesAlive() ?? 0,
         kills: sim?.kills ?? 0,
@@ -654,7 +677,8 @@ function init(): void {
         dailyKey: currentDailyKey,
         magnet: sim?.items.map((it) => ({ x: Math.round(it.x), y: Math.round(it.y), kind: it.kind })) ?? [],
       }),
-      startLevel: (index: number) => startLevel(index),
+      startLevel: (index: number, players: 1 | 2 = 1) => startLevel(index, players),
+      startCoop: () => startCoop(),
       startEndless: () => startEndless(),
       startDaily: () => startDaily(),
       clearWave: () => {

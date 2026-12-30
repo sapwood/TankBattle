@@ -60,6 +60,11 @@ export const TANK_COLORS: Record<TankKind, string> = {
   boss: '#a56bff',
 };
 
+/** Hero colors for Player 1 and Player 2 in co-op. */
+export const PLAYER_COLORS: readonly string[] = ['#2f8bff', '#ff4f7b'];
+/** Bullet colors for Player 1 and Player 2 so both are readable on blue arenas. */
+export const PLAYER_BULLET_COLORS: readonly string[] = ['#ffb703', '#ff7b93'];
+
 export const ENEMY_NAMES: Record<TankKind, string> = {
   player: 'Cadet',
   scout: 'Scout',
