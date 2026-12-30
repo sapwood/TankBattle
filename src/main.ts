@@ -83,7 +83,7 @@ function init(): void {
 
   let bannerText = '';
   let bannerSub = '';
-  let bannerColor = '#ff5fa2';
+  let bannerColor = '#2f8bff';
   let bannerTimer = 0;
   let bannerDuration = 1.5;
 
@@ -410,7 +410,7 @@ function init(): void {
                 : e.total > 0
                   ? `Wave ${e.wave} of ${e.total}`
                   : `${runMode === 'daily' ? 'Daily Challenge' : 'Endless Survival'} · Wave ${e.wave}`,
-              e.boss ? '#b388ff' : '#ff6fb0',
+              e.boss ? '#9b6bff' : '#3f9bff',
               1.5,
             );
           }
@@ -517,7 +517,7 @@ function init(): void {
     const age = Math.max(0, segmentStart - countdown);
     const scale = 1.28 - 0.28 * Math.min(1, age / 0.15);
     const alpha = countLabel === 'GO!' ? 1 : Math.max(0, Math.min(1, (0.4 - age) / 0.08));
-    return { scale, alpha, color: countLabel === 'GO!' ? '#ffb703' : '#ff6fb0' };
+    return { scale, alpha, color: countLabel === 'GO!' ? '#ffb703' : '#3f9bff' };
   }
 
   function drawGoFlash(): void {

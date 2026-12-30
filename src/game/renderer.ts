@@ -16,8 +16,8 @@ import { dirAngle, type GameSim } from './simulation';
 import type { Dir, PowerKind, SimEvent, Tank } from './types';
 
 const TAU = Math.PI * 2;
-const BERRY = '#4a2340';
-const CANDY_COLORS = ['#ff5fa2', '#ffc93c', '#2fd0e3', '#46d989', '#a56bff', '#ff8a4c'];
+const INK = '#14305c';
+const CANDY_COLORS = ['#2f8bff', '#ffc93c', '#2ecfe0', '#46d989', '#9b6bff', '#ff8a4c'];
 
 function drawLollipop(
   g: CanvasRenderingContext2D,
@@ -40,7 +40,7 @@ function drawLollipop(
   g.beginPath();
   g.arc(0, 0, r * 0.92, 0, TAU);
   g.fill();
-  g.strokeStyle = '#fff9f2';
+  g.strokeStyle = '#f7fcff';
   g.lineWidth = r * 0.26;
   g.lineCap = 'round';
   g.beginPath();
@@ -295,7 +295,7 @@ export class Renderer2D {
       [88, 488, 62, world.accent],
       [874, 70, 58, '#ffc93c'],
       [838, 478, 46, '#46d989'],
-      [118, 90, 42, '#a56bff'],
+      [118, 90, 42, '#9b6bff'],
       [486, 44, 28, '#ff8a4c'],
     ];
     pops.forEach(([x, y, r, color], i) => {
@@ -339,10 +339,10 @@ export class Renderer2D {
     rr(b, 8, 8, VIEW_W - 16, VIEW_H - 16, 30);
     b.fillStyle = 'rgba(255,255,255,.15)';
     b.fill();
-    b.shadowColor = 'rgba(120,40,80,.22)';
+    b.shadowColor = 'rgba(20,48,92,.22)';
     b.shadowBlur = 16;
     b.shadowOffsetY = 6;
-    b.strokeStyle = '#fffdf8';
+    b.strokeStyle = '#f7fcff';
     b.lineWidth = 6;
     b.stroke();
     b.shadowColor = 'transparent';
@@ -353,7 +353,7 @@ export class Renderer2D {
     b.restore();
 
     // Gumdrop corners.
-    const cornerColors = [world.accent, '#ffc93c', '#46d989', '#a56bff'];
+    const cornerColors = [world.accent, '#ffc93c', '#46d989', '#9b6bff'];
     const corners: Array<[number, number]> = [
       [26, 26],
       [VIEW_W - 26, 26],
@@ -424,7 +424,7 @@ export class Renderer2D {
     const light = steel ? world.steelLight : world.brickLight;
 
     // Soft frosting drop shadow.
-    g.fillStyle = 'rgba(90,32,64,.26)';
+    g.fillStyle = 'rgba(20,48,92,.26)';
     rr(g, 9, 13, 54, 54, 16);
     g.fill();
 
@@ -525,18 +525,18 @@ export class Renderer2D {
     switch (e.type) {
       case 'shoot':
         if (e.team === 'player') {
-          this.spawnSparks(e.x, e.y, '#fff1f7', 4, 40, 160, 0.18, 3);
-          this.spawnRing(e.x, e.y, '#2fd0e3', 4, 46, 0.14, 2);
+          this.spawnSparks(e.x, e.y, '#e8f4ff', 4, 40, 160, 0.18, 3);
+          this.spawnRing(e.x, e.y, '#2ecfe0', 4, 46, 0.14, 2);
           this.tankPop.set(sim.player.id, 1);
         } else {
-          const color = e.kind === 'boss' ? '#b388ff' : '#ff8a4c';
+          const color = e.kind === 'boss' ? '#9b6bff' : '#ff8a4c';
           this.spawnRing(e.x, e.y, color, 4, 34, 0.16, 2);
           this.spawnSparks(e.x, e.y, color, 2, 30, 100, 0.14, 2.5);
         }
         break;
       case 'bulletImpact':
-        this.spawnSparks(e.x, e.y, '#fff7ea', 4, 50, 170, 0.24, 3);
-        this.spawnRing(e.x, e.y, '#ffe4f2', 2, 18, 0.18, 2);
+        this.spawnSparks(e.x, e.y, '#f2f9ff', 4, 50, 170, 0.24, 3);
+        this.spawnRing(e.x, e.y, '#e3f1ff', 2, 18, 0.18, 2);
         break;
       case 'brickDestroyed': {
         this.spawnSparks(e.x, e.y, world.brick, 15, 60, 280, 0.5, 4.5);
@@ -556,11 +556,11 @@ export class Renderer2D {
       case 'tankDestroyed': {
         const color = TANK_COLORS[e.kind];
         if (e.team === 'player') {
-          this.spawnSparks(e.x, e.y, '#ff8fc0', 28, 80, 380, 0.75, 5);
-          this.spawnSparks(e.x, e.y, '#fff7ea', 14, 60, 260, 0.55, 4);
-          this.spawnRing(e.x, e.y, '#ff5fa2', 14, 150, 0.55, 6);
+          this.spawnSparks(e.x, e.y, '#8fd8ff', 28, 80, 380, 0.75, 5);
+          this.spawnSparks(e.x, e.y, '#f2f9ff', 14, 60, 260, 0.55, 4);
+          this.spawnRing(e.x, e.y, '#2f8bff', 14, 150, 0.55, 6);
           this.spawnRing(e.x, e.y, '#ffffff', 8, 90, 0.35, 3);
-          this.spawnSmoke(e.x, e.y, '#ffd6e8', 10);
+          this.spawnSmoke(e.x, e.y, '#cfe9ff', 10);
           this.flash = Math.max(this.flash, 0.3);
           this.shake = 1;
           break;
@@ -581,7 +581,7 @@ export class Renderer2D {
           `+${e.points}`,
           e.x,
           e.y - 20,
-          e.mult > 1 ? '#ffe066' : '#fff7ea',
+          e.mult > 1 ? '#ffe066' : '#f2f9ff',
           e.mult > 1 ? 25 : 20,
           0.95,
         );
@@ -589,11 +589,11 @@ export class Renderer2D {
         break;
       }
       case 'playerHurt':
-        this.spawnSparks(e.x, e.y, '#ff4f8a', 16, 70, 260, 0.45, 4);
+        this.spawnSparks(e.x, e.y, '#ff6b6b', 16, 70, 260, 0.45, 4);
         this.spawnRing(e.x, e.y, '#ff4f7d', 14, 80, 0.3, 4);
         this.hurt = 1;
         this.flash = Math.max(this.flash, 0.16);
-        this.addText('-1', e.x, e.y - 32, '#ff4f8a', 26, 0.8);
+        this.addText('-1', e.x, e.y - 32, '#ff6b6b', 26, 0.8);
         break;
       case 'pickup': {
         const info = POWER_INFO[e.kind];
@@ -612,7 +612,7 @@ export class Renderer2D {
         this.flash = Math.max(this.flash, 0.68);
         this.shake = 1;
         this.spawnRing(e.x, e.y, '#f3e4ff', 18, 470, 0.55, 9);
-        this.spawnRing(e.x, e.y, '#a56bff', 10, 330, 0.7, 6);
+        this.spawnRing(e.x, e.y, '#9b6bff', 10, 330, 0.7, 6);
         this.spawnSparks(e.x, e.y, '#cdb4ff', 30, 120, 520, 0.8, 5);
         break;
       }
@@ -628,7 +628,7 @@ export class Renderer2D {
         break;
       case 'bulletClash':
         this.spawnSparks(e.x, e.y, '#ffffff', 4, 50, 160, 0.22, 3);
-        this.spawnRing(e.x, e.y, '#fff0f8', 2, 20, 0.16, 2);
+        this.spawnRing(e.x, e.y, '#eaf6ff', 2, 20, 0.16, 2);
         break;
       case 'combo':
         this.spawnStars(sim.player.x, sim.player.y - 10, '#ffb703', 4);
@@ -880,7 +880,7 @@ export class Renderer2D {
       ctx.save();
       ctx.translate(portal.x, portal.y);
       this.drawGlow(ctx, 0, 0, 44, color, 0.28 + progress * 0.3);
-      ctx.strokeStyle = '#fffdf8';
+      ctx.strokeStyle = '#f7fcff';
       ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.arc(0, 0, radius * pulse, 0, TAU);
@@ -899,7 +899,7 @@ export class Renderer2D {
       ctx.arc(0, 0, radius + 5, -Math.PI / 2, -Math.PI / 2 + progress * TAU);
       ctx.stroke();
       // Downward chevrons mark the drop point.
-      ctx.strokeStyle = rgba(BERRY, 0.78 * pulse);
+      ctx.strokeStyle = rgba(INK, 0.78 * pulse);
       ctx.lineWidth = 3;
       for (let i = 0; i < 2; i++) {
         const y = -8 + i * 8 + (this.time * 26) % 8;
@@ -925,7 +925,7 @@ export class Renderer2D {
         const dy = DY[t.moveDir];
         const rx = t.x - dx * (t.radius - 2) + (Math.random() - 0.5) * 10;
         const ry = t.y - dy * (t.radius - 2) + (Math.random() - 0.5) * 10;
-        const color = isPlayer ? '#ff9ed0' : TANK_COLORS[t.kind];
+        const color = isPlayer ? '#8fd8ff' : TANK_COLORS[t.kind];
         const l = 0.26 + Math.random() * 0.16;
         this.push({
           kind: 'smoke',
@@ -999,7 +999,7 @@ export class Renderer2D {
           const px = item.x + dx * (0.14 + k * 0.62);
           const py = item.y + bob + dy * (0.14 + k * 0.62);
           const radius = 4.2 * (1 - k * 0.55);
-          ctx.fillStyle = rgba(BERRY, 0.45 * (1 - k * 0.5));
+          ctx.fillStyle = rgba(INK, 0.45 * (1 - k * 0.5));
           ctx.beginPath();
           ctx.arc(px, py, radius + 1.4, 0, TAU);
           ctx.fill();
@@ -1024,7 +1024,7 @@ export class Renderer2D {
       ctx.fill();
       ctx.stroke();
       this.drawGlow(ctx, m.x, m.y, 30, '#ff8a4c', 0.5);
-      ctx.fillStyle = '#7a2f4f';
+      ctx.fillStyle = '#2b4b7d';
       ctx.beginPath();
       ctx.arc(m.x, m.y, 12, 0, TAU);
       ctx.fill();
@@ -1042,7 +1042,7 @@ export class Renderer2D {
       ctx.arc(m.x, m.y, 15.5, -Math.PI / 2, -Math.PI / 2 + (m.timer / MINE_FUSE) * TAU);
       ctx.stroke();
       const blink = Math.floor(this.time * 10) % 2 === 0;
-      ctx.fillStyle = blink ? '#fff7ea' : '#ff8a4c';
+      ctx.fillStyle = blink ? '#f2f9ff' : '#ff8a4c';
       ctx.beginPath();
       ctx.arc(m.x, m.y, 2.6, 0, TAU);
       ctx.fill();
@@ -1064,7 +1064,7 @@ export class Renderer2D {
         const fx = me.x + DX[me.dir as Dir] * 25;
         const fy = me.y + DY[me.dir as Dir] * 25;
         ctx.save();
-        this.drawGlow(ctx, fx, fy, 16 + flash * 16, '#ff8fc0', 0.6 * flash);
+        this.drawGlow(ctx, fx, fy, 16 + flash * 16, '#8fd8ff', 0.6 * flash);
         this.drawGlow(ctx, fx, fy, 7, '#ffffff', 0.95 * flash);
         ctx.restore();
       }
@@ -1087,7 +1087,7 @@ export class Renderer2D {
       const tailY = b.y - ny * len;
       const radius = b.boss ? 6.2 : 4.6;
       this.drawGlow(ctx, b.x, b.y, b.boss ? 22 : 16, b.color, 0.55);
-      ctx.strokeStyle = rgba(BERRY, 0.55);
+      ctx.strokeStyle = rgba(INK, 0.55);
       ctx.lineWidth = (b.boss ? 7 : 5.2);
       ctx.beginPath();
       ctx.moveTo(tailX, tailY);
@@ -1102,7 +1102,7 @@ export class Renderer2D {
       ctx.moveTo(tailX, tailY);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
-      ctx.fillStyle = BERRY;
+      ctx.fillStyle = INK;
       ctx.beginPath();
       ctx.arc(b.x, b.y, radius + 1.6, 0, TAU);
       ctx.fill();
@@ -1148,7 +1148,7 @@ export class Renderer2D {
   private drawAttract(ctx: CanvasRenderingContext2D): void {
     ctx.drawImage(this.getBackground(0), 0, 0);
     ctx.save();
-    const colors = ['#ff9ed0', '#ffc93c', '#8ee9f2', '#c9b0ff'];
+    const colors = ['#8fd8ff', '#ffc93c', '#8ee9f2', '#c9b0ff'];
     for (let i = 0; i < 4; i++) {
       const x = 480 + Math.sin(this.time * 0.22 + i * 1.7) * 330;
       const y = 270 + Math.cos(this.time * 0.18 + i * 2.1) * 150;
@@ -1192,7 +1192,7 @@ export class Renderer2D {
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
         this.drawGlow(ctx, p.x, p.y, p.size * 2.8, p.color, a * 0.35);
-        ctx.fillStyle = rgba(BERRY, a * 0.35);
+        ctx.fillStyle = rgba(INK, a * 0.35);
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * 0.68, 0, TAU);
         ctx.fill();
@@ -1211,7 +1211,7 @@ export class Renderer2D {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = rgba(p.color, a);
-        ctx.strokeStyle = rgba(BERRY, a * 0.55);
+        ctx.strokeStyle = rgba(INK, a * 0.55);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         for (let i = 0; i < STAR_POINTS.length; i++) {
@@ -1242,7 +1242,7 @@ export class Renderer2D {
       ctx.globalAlpha = a;
       ctx.font = `700 ${t.size}px Fredoka, "Arial Rounded MT Bold", "Arial Black", sans-serif`;
       ctx.lineWidth = Math.max(5, t.size * 0.28);
-      ctx.strokeStyle = rgba(BERRY, 0.92);
+      ctx.strokeStyle = rgba(INK, 0.92);
       ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
       ctx.fillText(t.text, 0, 0);
@@ -1268,7 +1268,7 @@ export class Renderer2D {
     this.drawGlow(ctx, 0, 0, 42 * pulse, info.color, 0.42);
     ctx.save();
     ctx.rotate(this.time * 1.2 + id);
-    ctx.strokeStyle = '#fffdf8';
+    ctx.strokeStyle = '#f7fcff';
     ctx.lineWidth = 3;
     ctx.setLineDash([6, 6]);
     ctx.beginPath();
@@ -1277,14 +1277,14 @@ export class Renderer2D {
     ctx.setLineDash([]);
     ctx.restore();
     // Frosted candy medallion.
-    ctx.fillStyle = BERRY;
+    ctx.fillStyle = INK;
     ctx.beginPath();
     ctx.arc(0, 1.5, 19 * pulse, 0, TAU);
     ctx.fill();
     const coinGrad = ctx.createRadialGradient(-5, -6, 2, 0, 0, 19);
     coinGrad.addColorStop(0, '#ffffff');
-    coinGrad.addColorStop(0.55, '#fff4e6');
-    coinGrad.addColorStop(1, '#ffd9ea');
+    coinGrad.addColorStop(0.55, '#f4faff');
+    coinGrad.addColorStop(1, '#cfe6ff');
     ctx.fillStyle = coinGrad;
     ctx.beginPath();
     ctx.arc(0, 0, 18.5 * pulse, 0, TAU);
@@ -1373,7 +1373,7 @@ export class Renderer2D {
   private drawAimTelegraph(ctx: CanvasRenderingContext2D, t: Tank, sim: GameSim): void {
     const dx = DX[t.aimDir];
     const dy = DY[t.aimDir];
-    const color = t.kind === 'boss' ? '#ffb3ff' : '#ff4f8a';
+    const color = t.kind === 'boss' ? '#c3b2ff' : '#ff6b6b';
     const startX = t.x + dx * (t.radius + 6);
     const startY = t.y + dy * (t.radius + 6);
     let length = 0;
@@ -1407,7 +1407,7 @@ export class Renderer2D {
     ctx.lineWidth = t.kind === 'boss' ? 3.2 : 2.4;
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = BERRY;
+    ctx.fillStyle = INK;
     ctx.beginPath();
     ctx.arc(startX + dx * length, startY + dy * length, (t.kind === 'boss' ? 6 : 4.4), 0, TAU);
     ctx.fill();
@@ -1434,7 +1434,7 @@ export class Renderer2D {
     ctx.save();
     ctx.translate(t.x, t.y);
     // Soft candy drop shadow.
-    ctx.fillStyle = 'rgba(90,32,64,.24)';
+    ctx.fillStyle = 'rgba(20,48,92,.24)';
     ctx.beginPath();
     ctx.ellipse(2, 8, r * 1.14, r * 0.88, 0, 0, TAU);
     ctx.fill();
@@ -1456,12 +1456,12 @@ export class Renderer2D {
     for (const side of [-1, 1]) {
       const tx = side === -1 ? -23 : 10;
       rr(ctx, tx, -22, 13, 44, 7);
-      ctx.fillStyle = '#7b4564';
+      ctx.fillStyle = '#3a5a8f';
       ctx.fill();
-      ctx.strokeStyle = rgba(BERRY, 0.75);
+      ctx.strokeStyle = rgba(INK, 0.75);
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,236,244,.65)';
+      ctx.strokeStyle = 'rgba(226,242,255,.65)';
       ctx.lineWidth = 2.2;
       for (let y = -15; y <= 16; y += 7.5) {
         ctx.beginPath();
@@ -1479,7 +1479,7 @@ export class Renderer2D {
     rr(ctx, -16, -19, 32, 38, 14);
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = rgba(BERRY, 0.7);
+    ctx.strokeStyle = rgba(INK, 0.7);
     ctx.lineWidth = 2.2;
     ctx.stroke();
     // Glossy sugar shine on the front-left.
@@ -1490,7 +1490,7 @@ export class Renderer2D {
     // Cute face: big jelly-bean eyes, glints, and rosy cheeks.
     const eyeR = isPlayer ? 3.5 : 3.1;
     for (const ex of [-6.6, 6.6]) {
-      ctx.fillStyle = BERRY;
+      ctx.fillStyle = INK;
       ctx.beginPath();
       ctx.arc(ex, -9.2, eyeR, 0, TAU);
       ctx.fill();
@@ -1499,14 +1499,14 @@ export class Renderer2D {
       ctx.arc(ex - 1.1, -10.3, eyeR * 0.38, 0, TAU);
       ctx.fill();
     }
-    ctx.fillStyle = 'rgba(255,120,160,.5)';
+    ctx.fillStyle = 'rgba(120,190,255,.5)';
     ctx.beginPath();
     ctx.arc(-11.2, -4.4, 2.5, 0, TAU);
     ctx.arc(11.2, -4.4, 2.5, 0, TAU);
     ctx.fill();
     if (!isPlayer) {
       // Playful determined brows for the candy rivals.
-      ctx.strokeStyle = rgba(BERRY, 0.8);
+      ctx.strokeStyle = rgba(INK, 0.8);
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(-10.5, -14.2);
@@ -1518,9 +1518,9 @@ export class Renderer2D {
 
     // Front wafer bumper.
     rr(ctx, -10, -21.5, 20, 5.5, 2.8);
-    ctx.fillStyle = '#fff4e6';
+    ctx.fillStyle = '#f4faff';
     ctx.fill();
-    ctx.strokeStyle = rgba(BERRY, 0.55);
+    ctx.strokeStyle = rgba(INK, 0.55);
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
@@ -1528,7 +1528,7 @@ export class Renderer2D {
     if (isPlayer) {
       // Sugar-sprinkle smile at the rear.
       drawSprinkle(ctx, -4.5, 13, 7, '#ffffff', 0.5, 0.9);
-      drawSprinkle(ctx, 0, 14.5, 7, '#ff8fc0', 1.57, 0.9);
+      drawSprinkle(ctx, 0, 14.5, 7, '#8fd8ff', 1.57, 0.9);
       drawSprinkle(ctx, 4.5, 13, 7, '#ffffff', -0.5, 0.9);
       ctx.fillStyle = 'rgba(255,255,255,.75)';
       ctx.beginPath();
@@ -1541,7 +1541,7 @@ export class Renderer2D {
       rr(ctx, 8, 4, 5, 16, 2.5);
       ctx.fill();
     } else if (t.kind === 'bomber') {
-      ctx.fillStyle = BERRY;
+      ctx.fillStyle = INK;
       ctx.beginPath();
       ctx.arc(0, 12.5, 5, 0, TAU);
       ctx.fill();
@@ -1556,7 +1556,7 @@ export class Renderer2D {
     } else if (t.kind === 'boss') {
       // Frosting crown with a jelly gem.
       ctx.fillStyle = '#ffd45c';
-      ctx.strokeStyle = rgba(BERRY, 0.75);
+      ctx.strokeStyle = rgba(INK, 0.75);
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(-11, 19);
@@ -1569,7 +1569,7 @@ export class Renderer2D {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#ff5fa2';
+      ctx.fillStyle = '#2f8bff';
       ctx.beginPath();
       ctx.arc(0, 22.5, 2.3, 0, TAU);
       ctx.fill();
@@ -1577,20 +1577,20 @@ export class Renderer2D {
 
     // Wafer-stick barrel with a candy tip.
     rr(ctx, -3.8, -35, 7.6, 34, 4);
-    ctx.fillStyle = '#fff8ef';
+    ctx.fillStyle = '#f2f9ff';
     ctx.fill();
-    ctx.strokeStyle = rgba(BERRY, 0.65);
+    ctx.strokeStyle = rgba(INK, 0.65);
     ctx.lineWidth = 1.8;
     ctx.stroke();
     rr(ctx, -4.4, -35.5, 8.8, 6.5, 3.2);
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.strokeStyle = rgba(BERRY, 0.65);
+    ctx.strokeStyle = rgba(INK, 0.65);
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // Swirled lollipop turret.
-    ctx.fillStyle = BERRY;
+    ctx.fillStyle = INK;
     ctx.beginPath();
     ctx.arc(0, 1, 13.2, 0, TAU);
     ctx.fill();
@@ -1666,7 +1666,7 @@ export class Renderer2D {
           const a = this.time * 2.6 + (i / 3) * TAU;
           const px = Math.cos(a) * (r + 17);
           const py = Math.sin(a) * (r + 17);
-          ctx.fillStyle = BERRY;
+          ctx.fillStyle = INK;
           ctx.beginPath();
           ctx.arc(px, py, 5, 0, TAU);
           ctx.fill();
@@ -1700,11 +1700,11 @@ export class Renderer2D {
       const startX = t.x - ((pipCount - 1) * gap) / 2;
       const y = t.y - r - 14;
       for (let i = 0; i < pipCount; i++) {
-        ctx.fillStyle = rgba(BERRY, 0.75);
+        ctx.fillStyle = rgba(INK, 0.75);
         ctx.beginPath();
         ctx.arc(startX + i * gap, y, 4.2, 0, TAU);
         ctx.fill();
-        ctx.fillStyle = i < t.hp ? color : '#fff4e6';
+        ctx.fillStyle = i < t.hp ? color : '#f4faff';
         ctx.beginPath();
         ctx.arc(startX + i * gap, y, 3, 0, TAU);
         ctx.fill();
@@ -1714,7 +1714,7 @@ export class Renderer2D {
 
   // --------------------------------------------------------------- banners
 
-  drawBanner(text: string, scale = 1, alpha = 1, color = '#ff5fa2', subtitle = ''): void {
+  drawBanner(text: string, scale = 1, alpha = 1, color = '#2f8bff', subtitle = ''): void {
     const ctx = this.ctx;
     const sx = this.canvas.width / VIEW_W;
     const sy = this.canvas.height / VIEW_H;
@@ -1727,11 +1727,11 @@ export class Renderer2D {
     ctx.textBaseline = 'middle';
     ctx.font = '700 92px Fredoka, "Arial Rounded MT Bold", "Arial Black", sans-serif';
     ctx.lineJoin = 'round';
-    ctx.shadowColor = 'rgba(90,32,64,.35)';
+    ctx.shadowColor = 'rgba(20,48,92,.35)';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 8;
     ctx.lineWidth = 16;
-    ctx.strokeStyle = rgba(BERRY, 0.95);
+    ctx.strokeStyle = rgba(INK, 0.95);
     ctx.strokeText(text, 0, 0);
     ctx.shadowOffsetY = 0;
     const grad = ctx.createLinearGradient(0, -48, 0, 48);
@@ -1743,9 +1743,9 @@ export class Renderer2D {
     if (subtitle) {
       ctx.font = '700 26px Fredoka, "Arial Rounded MT Bold", "Arial Black", sans-serif';
       ctx.lineWidth = 8;
-      ctx.strokeStyle = rgba(BERRY, 0.95);
+      ctx.strokeStyle = rgba(INK, 0.95);
       ctx.strokeText(subtitle, 0, 72);
-      ctx.fillStyle = '#fff7ea';
+      ctx.fillStyle = '#f2f9ff';
       ctx.fillText(subtitle, 0, 72);
     }
     ctx.restore();

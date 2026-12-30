@@ -19,7 +19,7 @@ async function collectErrors(page: Page): Promise<string[]> {
   return errors;
 }
 
-test.describe('Tank Battle: Candy Kingdom', () => {
+test.describe('Tank Battle: Blueberry Blast', () => {
   test('desktop: menu, play, move, fire, pause, resume', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Desktop input test');
     const errors = await collectErrors(page);
@@ -119,7 +119,7 @@ test.describe('Tank Battle: Candy Kingdom', () => {
     await expect(page.locator('.screen[data-screen="levels"]')).toBeVisible();
     await expect(page.locator('#level-grid .level-card')).toHaveCount(12);
     await expect(page.locator('#level-grid .level-card:not(:disabled)')).toHaveCount(3);
-    await expect(page.locator('#level-grid .level-card').nth(2)).toContainText('Bubblegum Bandit');
+    await expect(page.locator('#level-grid .level-card').nth(2)).toContainText('Blueberry Bandit');
     await expect(page.locator('#level-grid .level-card').nth(2).locator('.level-boss')).toBeVisible();
     await expect(page.locator('#level-grid .level-card').nth(3)).toBeDisabled();
     await expect(page.locator('#levels-total')).toHaveText('6 / 36');
@@ -127,7 +127,7 @@ test.describe('Tank Battle: Candy Kingdom', () => {
     await page.locator('#btn-levels-back').click();
     await expect(page.locator('.screen[data-screen="menu"]')).toBeVisible();
     await expect(page.locator('#play-label')).toHaveText('Continue Adventure');
-    await expect(page.locator('#play-sub')).toHaveText('Level 3 · Bubblegum Bandit');
+    await expect(page.locator('#play-sub')).toHaveText('Level 3 · Blueberry Bandit');
     await expect(page.locator('#menu-stars')).toHaveText('6 / 36 stars');
 
     expect(errors).toEqual([]);
@@ -173,7 +173,7 @@ test.describe('Tank Battle: Candy Kingdom', () => {
       (window as unknown as { __TANK_DEBUG__: { startLevel(i: number): void } }).__TANK_DEBUG__.startLevel(2),
     );
     await skipCountdown(page);
-    await expect(page.locator('#level-label')).toHaveText('Level 3 · Bubblegum Bandit');
+    await expect(page.locator('#level-label')).toHaveText('Level 3 · Blueberry Bandit');
     await expect(page.locator('#boss-bar')).toBeHidden();
     let snap = await snapshot(page);
     expect(snap.level).toBe(2);
@@ -197,7 +197,7 @@ test.describe('Tank Battle: Candy Kingdom', () => {
     }
     await expect(page.locator('#wave-chip')).toHaveText('WAVE 4/4');
     await expect(page.locator('#boss-bar')).toBeVisible({ timeout: 4000 });
-    await expect(page.locator('#boss-name')).toHaveText('BUBBLEGUM BANDIT');
+    await expect(page.locator('#boss-name')).toHaveText('BLUEBERRY BANDIT');
     await expect(page.locator('#boss-track')).toHaveAttribute('aria-valuenow', '100');
     snap = await snapshot(page);
     expect(snap.wave).toBe(4);
@@ -217,7 +217,7 @@ test.describe('Tank Battle: Candy Kingdom', () => {
     await page.goto('/?debug=1');
     await page.locator('#btn-endless').click();
     await expect(page.locator('#app')).toHaveAttribute('data-state', 'playing');
-    await expect(page.locator('#level-label')).toHaveText('Strawberry Swirl');
+    await expect(page.locator('#level-label')).toHaveText('Blueberry Bay');
     await skipCountdown(page);
 
     let snap = await snapshot(page);

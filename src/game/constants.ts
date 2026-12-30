@@ -53,7 +53,7 @@ export const DIR_LABEL: Record<Dir, string> = {
 };
 
 export const TANK_COLORS: Record<TankKind, string> = {
-  player: '#2fd0e3',
+  player: '#2f8bff',
   scout: '#ffbd1f',
   heavy: '#4fd16b',
   bomber: '#ff8a4c',

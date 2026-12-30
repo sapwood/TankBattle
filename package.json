@@ -1,8 +1,8 @@
 {
-  "name": "tank-battle-candy-kingdom",
-  "version": "2.3.0",
+  "name": "tank-battle-blueberry-blast",
+  "version": "2.4.0",
   "private": true,
-  "description": "Tank Battle: Candy Kingdom — a bright candy-coated tank arcade adventure for kids and families. Production-ready PWA with desktop and mobile controls.",
+  "description": "Tank Battle: Blueberry Blast — a bright blue-candy tank arcade adventure for kids and families. Production-ready PWA with desktop and mobile controls.",
   "type": "module",
   "license": "UNLICENSED",
   "engines": {

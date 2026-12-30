@@ -212,7 +212,7 @@ export class GameSim {
   }
 
   get bossName(): string {
-    return this.mode !== 'campaign' ? 'CANDY WARDEN' : (this.level.bossName ?? 'BOSS');
+    return this.mode !== 'campaign' ? 'BLUEBERRY WARDEN' : (this.level.bossName ?? 'BOSS');
   }
 
   get buffs() {
@@ -729,7 +729,7 @@ export class GameSim {
         vy: Math.sin(angle) * BULLET_SPEED,
         team: 'player',
         radius: 5,
-        color: '#ff4f9a',
+        color: '#ffb703',
         boss: false,
         alive: true,
       });

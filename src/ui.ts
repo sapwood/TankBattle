@@ -592,7 +592,7 @@ export class GameUI {
       this.resultMessage.textContent = view.newBestScore
         ? `You cleared ${result.wavesCleared} ${wavesWord} in today's arena!`
         : `You cleared ${result.wavesCleared} ${wavesWord}. Today's best: ${formatNumber(view.dailyBest)}.`;
-      this.shareText = `I scored ${formatNumber(result.score)} on today's Daily Challenge in Tank Battle: Candy Kingdom with a ${view.dailyStreak}-day streak!`;
+      this.shareText = `I scored ${formatNumber(result.score)} on today's Daily Challenge in Tank Battle: Blueberry Blast with a ${view.dailyStreak}-day streak!`;
       this.resultStats.replaceChildren(
         statCell('Score', formatNumber(result.score), view.newBestScore ? 'New best!' : undefined),
         statCell('Waves cleared', String(result.wavesCleared), `Reached wave ${result.wave}`),
@@ -631,7 +631,7 @@ export class GameUI {
       this.resultMessage.textContent = view.newBestScore
         ? `You held the arena for ${result.wavesCleared} ${wavesWord}!`
         : `You held the arena for ${result.wavesCleared} ${wavesWord}. Best run: ${formatNumber(view.endlessBest)}.`;
-      this.shareText = `I survived ${result.wavesCleared} waves and scored ${formatNumber(result.score)} in Endless Survival in Tank Battle: Candy Kingdom!`;
+      this.shareText = `I survived ${result.wavesCleared} waves and scored ${formatNumber(result.score)} in Endless Survival in Tank Battle: Blueberry Blast!`;
       this.resultStats.replaceChildren(
         statCell(
           'Score',
@@ -662,8 +662,8 @@ export class GameUI {
 
     const def = getLevel(levelIndex);
     this.shareText = result.won
-      ? `I cleared Level ${def.id} · ${def.name} with ${result.stars}/3 stars and ${formatNumber(result.score)} points in Tank Battle: Candy Kingdom!`
-      : `I'm training to become a Candy Kingdom ace — ${result.kills}/${result.totalEnemies} enemies popped and ${formatNumber(result.score)} points!`;
+      ? `I cleared Level ${def.id} · ${def.name} with ${result.stars}/3 stars and ${formatNumber(result.score)} points in Tank Battle: Blueberry Blast!`
+      : `I'm training to become a Blueberry Blast ace — ${result.kills}/${result.totalEnemies} enemies popped and ${formatNumber(result.score)} points!`;
 
     if (result.won) {
       this.resultKicker.textContent = isFinal ? 'Campaign Complete' : `Level ${def.id} Complete`;
@@ -678,8 +678,8 @@ export class GameUI {
 
       const messages = [
         'Sweet win! Grab two more stars next time.',
-        'Awesome! Clean candy tank driving.',
-        "Perfect run! You're a Candy Ace!",
+        'Awesome! Smooth blue tank driving.',
+        "Perfect run! You're a Blast Ace!",
       ];
       let message = messages[Math.max(0, Math.min(2, result.stars - 1))];
       if (view.newBestStars) message += ' New star record!';

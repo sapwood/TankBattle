@@ -164,7 +164,7 @@ describe('GameSim — waves', () => {
   it('spawns bosses only on the final wave and lets mega bombs chip them in phases', () => {
     const sim = new GameSim(2, { rng: steadyRng });
     protect(sim);
-    expect(sim.level.bossName).toBe('BUBBLEGUM BANDIT');
+    expect(sim.level.bossName).toBe('BLUEBERRY BANDIT');
     expect(sim.totalWaves).toBe(4);
     expect(sim.totalEnemies).toBe(campaignEnemyTotal(2));
     expect(sim.boss).toBeNull();
@@ -595,7 +595,7 @@ describe('GameSim — Endless Survival', () => {
     expect(boss).toBeTruthy();
     expect(boss!.kind).toBe('boss');
     expect(boss!.hp).toBe(11);
-    expect(sim.bossName).toBe('CANDY WARDEN');
+    expect(sim.bossName).toBe('BLUEBERRY WARDEN');
   });
 
   it('ends an endless run on death and reports waves cleared without stars', () => {
@@ -667,7 +667,7 @@ describe('GameSim — Daily Challenge', () => {
     expect(seen.has(3)).toBe(true);
     expect(seen.has(4)).toBe(true);
     step(sim, 1.7, IDLE);
-    expect(sim.bossName).toBe('CANDY WARDEN');
+    expect(sim.bossName).toBe('BLUEBERRY WARDEN');
 
     sim.player.invuln = 0;
     sim.debugHurtPlayer(3);

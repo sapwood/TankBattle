@@ -108,8 +108,8 @@ describe('campaign data', () => {
   it('clamps lookups safely', () => {
     expect(getLevel(-5).id).toBe(1);
     expect(getLevel(99).id).toBe(12);
-    expect(getWorld(0).name).toBe('Strawberry Swirl');
-    expect(getWorld(99).name).toBe('Grape Gummy Grove');
+    expect(getWorld(0).name).toBe('Blueberry Bay');
+    expect(getWorld(99).name).toBe('Starlight Soda');
   });
 
   it('defines multi-wave rosters with bosses only on the final wave', () => {
