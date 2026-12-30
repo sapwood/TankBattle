@@ -50,7 +50,7 @@ The hook is not created without the query flag. Tests still use real keyboard an
 
 ## Automated test inventory
 
-### Unit tests — 44/44 passing (v2.4.0)
+### Unit tests — 48/48 passing (v2.5.0)
 
 - `tests/levels.test.ts` (8): 12 sequential levels across 4 worlds; every map is 16×9 with valid characters and exactly one player spawn; bosses appear on every third level with names and other levels are boss-free; every level has at least one enemy and challenge climbs; every enemy spawn is reachable from the player through the cell grid; level/world lookups clamp safely; multi-wave rosters and boss placement; escalating Endless rosters with bosses every fifth wave.
 - `tests/save.test.ts` (12): defaults when storage is empty or unavailable; survives corrupt JSON and clamps out-of-range values; migrates the original prototype `tankSave` format; records wins, bests, and unlocks while ignoring losses; persists and reloads the full save; records Endless best runs without touching campaign progress; reset clears progress while keeping settings; settings are sanitized independently; local day keys and previous-day rollover across months/years; stable daily seeds and deterministic RNG streams; Daily best/streak tracking (same-day replay, consecutive extension, gap reset, month/year boundary); daily field sanitization/repair and reset clearing.
@@ -71,7 +71,25 @@ Playwright runs the same spec file under `desktop-chrome` and `mobile-chrome`; t
 9. **Mobile portrait — controls sit below the stage and drive the tank.** `body.is-touch` applied; menu has no horizontal overflow and Play is in viewport; touch deck visible; joystick ≥110 px and FIRE ≥84 px; both sit below the stage and within the viewport; synthetic touch `pointerdown` on the joystick moves the tank right (same-frame turn + acceleration included); touch `pointerdown` on FIRE creates a bullet; pointer-up stops input; pause and resume work via real `tap()`; no horizontal overflow while playing.
 10. **Mobile landscape — stage fits the viewport and controls overlay the corners.** 844×390 viewport: HUD ≤50 px, stage fits fully in the viewport, joystick sits in the lower half of the stage, FIRE stays inside the stage bottom-right, no horizontal overflow.
 
-## Verification results (v2.4.0)
+## Verification results (v2.5.0)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Pass |
+| `npm test` | 48 passed / 0 failed |
+| `npm run build` | Pass — JS 34.41 kB gzip, CSS 9.49 kB gzip, HTML 5.78 kB gzip, PWA 19 precache entries / 347.85 KiB |
+| `npm run test:e2e` | 11 passed / 0 failed / 11 skipped (platform) |
+| Offline relaunch (in E2E) | Pass with `context.setOffline(true)` |
+| `npm audit --omit=dev` | 0 production vulnerabilities |
+| Visual QA | 19 screenshots captured and reviewed |
+
+## v2.5.0 test and visual QA notes
+
+- **New unit coverage (4 tests):** co-op spawns 2 tanks only when `players: 2` with P1/P2 indices and distinct positions; `W`/P1 input and `ArrowRight`/P2 input move each hero independently; both heroes fire simultaneously with P1 `#ffb703` and P2 `#ff7b93` bullets and events tagged `playerIndex` 0/1; a P2 pickup grants Rapid to both heroes, an enemy bullet hitting P2 removes one shared heart from both, and depleting shared hearts ends the run with both tanks dead.
+- **New E2E flow:** starts co-op from the menu card; verifies `players === 2`, distinct hero positions, visible CO-OP chip and hint; holds `KeyW` + `ArrowRight` together and asserts P1 moved up while P2 moved right; fires `Space` + `Enter` together; debug hit drops shared hearts to 2; full loss shows "Co-op · Out of Hearts"; retry keeps 2 heroes at 3 hearts; pause/quit returns to menu without console errors.
+- **Visual QA:** solo hero tank reads clearly distinct from yellow/green/orange/violet enemy tanks (shield hull, fins, gold muzzle, ground halo, bouncing gold star marker). Co-op frame shows P1 blue star hero and P2 coral bolt hero well separated with P1/P2 pills, distinct yellow and coral bullets, and coral CO-OP chip. Menu desktop + portrait fit the new co-op button; its mobile subtitle is untruncated; How to Play card 1 fits the two added co-op control rows; no overflow or clipping.
+
+## Verification results (v2.4.0, historical)
 
 | Check | Result |
 | --- | --- |
@@ -180,12 +198,13 @@ Screenshots were captured at desktop 1366×768, mobile portrait 390×844 @2x, an
 
 | File | What it shows |
 | --- | --- |
-| `docs/screenshots/desktop-menu.png` | Blueberry Blast title/menu, primary CTA, progress summary |
+| `docs/screenshots/desktop-menu.png` | Blueberry Blast title/menu, primary CTA, 2 Player Co-op card, progress summary |
 | `docs/screenshots/desktop-levels.png` | Level select with worlds, stars, boss badges, locks |
 | `docs/screenshots/desktop-howto.png` | Controls, powers, star rules, enemy guide |
 | `docs/screenshots/desktop-settings.png` | Audio, comfort, reset controls |
-| `docs/screenshots/desktop-gameplay.png` | Sugar Spark in Blueberry Bay — bright blue candy arena, gummy bricks, blue hero tank, ice-white HUD |
+| `docs/screenshots/desktop-gameplay.png` | Sugar Spark in Blueberry Bay — bright blue candy arena, gummy bricks, distinct blue star hero tank with gold star marker, ice-white HUD |
 | `docs/screenshots/desktop-action.png` | Moving/firing frame with sunny-yellow player bullets, floating pickup sparkles, and combo FX |
+| `docs/screenshots/desktop-coop.png` | Two-player co-op in Blueberry Bay — P1 blue star hero + P2 coral bolt hero firing together with P1/P2 pills and CO-OP chip |
 | `docs/screenshots/desktop-boss.png` | Blueberry Bandit arena, boss health bar, blue candy-cane wafer walls |
 | `docs/screenshots/desktop-pause.png` | Pause overlay |
 | `docs/screenshots/desktop-result-win.png` | 3-star win card with stats, bonuses, and Share Result button |

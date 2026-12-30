@@ -2,6 +2,34 @@
 
 All notable changes to Tank Battle: Neon Arena are documented here. Versions follow semantic versioning where practical; the original prototype is preserved as `v1.0.0-original`.
 
+## [2.5.0] — 2026-12-30
+
+Adds local two-player co-op and gives the player's tank a distinctive hero design so players never confuse it with enemy tanks. Level layout, waves, audio, save schema, blue theme, and solo modes are unchanged.
+
+### Added
+
+- **2 Player Co-op (local campaign)**
+  - New **2 Player Co-op** button on the main menu starts a two-hero campaign run from the current unlocked level and continues through all 12 arenas and bosses.
+  - Players share one keyboard: **P1** drives with WASD and fires with Space / F / J; **P2** drives with Arrow keys and fires with Enter / Numpad Enter / Right Shift / `/`. Two gamepads are also supported (Pad 1 → P1, Pad 2 → P2).
+  - `GameSim` now supports `players: 2`: two player tanks spawn side by side, each with independent movement, turning, firing cooldown, and shots (P1 sunny-yellow bullets, P2 rose-coral bullets). Enemies, mines, item magnets, and bosses target the nearest living hero.
+  - Co-op teams share one heart pool (any hero hit costs a shared heart), share Triple / Rapid / Shield / Heart pickups, and share score, combo, stars, and level progression. Losing all shared hearts ends the run with a "Co-op · Out of Hearts" result; retry and Next Level keep co-op active.
+  - HUD shows a coral **CO-OP** chip; a start-of-run hint lists both players' controls; result kickers are prefixed with "Co-op ·".
+- **Distinct hero tank design**
+  - Player tanks no longer reuse the enemy hull. The new hero art features a wide shield-shaped hull, side armor fins with accent beads, wide treads with glowing lugs, an energy cannon with a glowing core and gold muzzle ring, a friendly smiling face with sparkly eyes, a rear-deck star (P1) or bolt (P2) emblem, big round turret with accent ring, twin rear thruster lights, an antenna beacon, a pulsing/rotating ground halo, and an identity marker above the tank (bouncing gold star in solo; **P1** blue pill / **P2** coral pill in co-op).
+  - P1 is the blue **star hero** (`#2f8bff`, cyan accent); P2 is the coral **bolt hero** (`#ff4f7b`, gold accent); both stand apart from yellow Scouts, green Brutes, orange Bombers, and violet Bosses.
+  - Co-op HUD/menu/how-to copy updated with controls; new co-op action screenshot added (19 PNGs total).
+
+### Changed
+
+- `GameSim.update()` now accepts either one `SimInput` or an array of per-player inputs; existing solo callers are unchanged.
+- `InputManager` maps keys per player, exposes `getStates()`, and maps connected gamepads to P1 then P2 while keeping touch controls on P1.
+- Renderer draws enemies with the existing cute enemy art and players with the new hero art; player-colored bullets, muzzle flashes, exhaust, death FX, and item-magnet sparkles follow the correct hero.
+- Package version bumped to `2.5.0`.
+
+### Verified
+
+- `npm run typecheck`: pass; 48/48 unit tests (4 new co-op tests); 11/11 applicable E2E runs (new co-op keyboard flow); production build succeeds (JS 34.41 kB gzip, CSS 9.49 kB gzip, HTML 5.78 kB gzip, PWA precache 19 entries / 347.85 KiB); `npm audit --omit=dev`: 0 vulnerabilities; 19 screenshots refreshed and reviewed.
+
 ## [2.4.0] — 2026-12-30
 
 A blue-themed recoating of the 2D game into **Tank Battle: Blueberry Blast**, driven by feedback that the soft-candy look was fun but the pink palette did not feel right for a boy. Gameplay, audio, save data, and structure are unchanged.

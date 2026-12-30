@@ -305,3 +305,48 @@ Full details: [releases/v2.3.0.md](releases/v2.3.0.md).
 - Visual QA: 18 screenshots reviewed; menu, level select, how-to, gameplay, boss, results, and mobile portrait/landscape confirmed blue-forward with no leftover pink panels or controls.
 
 Full details: [releases/v2.4.0.md](releases/v2.4.0.md).
+
+## 13. v2.5.0 update — distinct hero tank + 2 Player Co-op (2026-12-30)
+
+### Feedback and goals
+
+- Playtest feedback: "Cool the color theme is good now. But we have to make the user's tank different from the enemies. It should stand out, has a different design. And we have to make the game dual player, two players can play the game at the same time."
+- Goals: give player tanks a unique hero silhouette/emblem/color presence that cannot be confused with enemy tanks; add local same-device two-player co-op across the campaign; keep solo play, touch, Endless, Daily, saves, audio, and blue theme unchanged.
+
+### Plan and what was implemented
+
+1. **Hero tank art (`renderer.ts`, `constants.ts`, `types.ts`)**
+   - Added a separate `drawHeroTank` path used only for player tanks; enemy tanks keep the existing cute art untouched.
+   - Hero-only features: wide shield hull, side armor fins with accent beads, wide glowing treads, energy cannon with glowing core and gold muzzle ring, larger ringed turret, friendly smiling face with sparkly eyes, rear-deck star (P1) or bolt (P2) emblem, twin thruster lights, antenna beacon, rotating ground halo, and an above-tank marker (bouncing gold star solo, P1/P2 pills in co-op).
+   - Hero colors: P1 blue star hero (`#2f8bff`, cyan accent), P2 coral bolt hero (`#ff4f7b`, gold accent); bullets P1 `#ffb703`, P2 `#ff7b93`. Tank events now carry `playerIndex`; muzzle glow, exhaust, death FX, and pickup-magnet sparkles follow the correct hero.
+2. **Co-op simulation (`simulation.ts`)**
+   - `SimOptions.players?: 1 | 2`; `GameSim` spawns 1 or 2 player tanks (P2 one open cell left/right of P1) and exposes `player2`, `players`, `playerCount`.
+   - `update()` accepts `SimInput | SimInput[]`; each player tank reads its own input slot and owns independent drive/turn/cooldown/buffs.
+   - Shared hearts (hits sync hp across both tanks; zero ends the run for the team), shared power-ups (both gain triple/rapid/shield/heart), shared score/combo/stars. `nearestPlayer()` drives enemy/boss aiming, mines damage all nearby heroes, items magnet to the nearest hero, spawn/boss slots avoid both heroes.
+3. **Dual input (`input.ts`)**
+   - `InputManager` now keeps per-player directional orders/fire keys and `getStates()`; solo mapping unchanged (arrows or WASD + Space/J/F). Co-op mapping: P1 WASD + Space/F/J, P2 Arrows + Enter/Numpad Enter/Right Shift/`/`. Touch drives P1; connected gamepads map in order to P1 then P2; pause keys/Start remain shared.
+4. **Co-op UI and flow (`index.html`, `ui.ts`, `main.ts`, `styles.css`)**
+   - New coral **2 Player Co-op** menu button with `#i-users` icon; starts a co-op campaign at the current unlocked level. Retry and Next Level preserve co-op; solo Play/Level Select/Endless/Daily reset to 1 player.
+   - Coral **CO-OP** HUD chip, co-op start hint listing both control schemes, co-op-aware How to Play list and tip, result kickers prefixed "Co-op ·".
+   - Debug hooks expose `startCoop`, `startLevel(index, players)`, and snapshot fields `players`, `player2X/Y/Dir/Vel`.
+5. **Tests, screenshots, and docs** — 4 new unit tests (spawning, independent driving, dual firing/colors, shared hearts & power-ups + team loss), 1 new E2E co-op flow, 19th screenshot `desktop-coop.png`, README/CHANGELOG/TESTING/checklist/plan/release notes updated, package bumped to `2.5.0`.
+
+### Decisions and reasons
+
+- **Structural difference over color swap:** a separate hero renderer with fins, shield hull, energy cannon, halo, and labels makes player tanks recognizable even amid dense bullets and across all four worlds; enemy art stays unchanged so both sides remain distinct.
+- **Two distinct hero identities:** P2 needed its own color and emblem so two players can track themselves instantly; coral/rose-red avoids enemy yellow, green, orange, and violet.
+- **Shared hearts/power-ups:** keeps co-op family-friendly, avoids player elimination downtime, and lets the existing single HUD heart row and buff timers represent both players accurately.
+- **Backward-compatible simulation API:** accepting a single input object keeps every solo test and caller working unchanged.
+- **Local keyboard/gamepad scope:** a second touch deck would complicate portrait/landscape UI; co-op clearly documents keyboard/gamepad and keeps mobile solo intact.
+- **Audio/save schema untouched:** no regressions to approved audio or existing progress (`neonTankArena.save.v2`).
+
+### Verification summary
+
+- `npm run typecheck`: pass.
+- `npm test`: 48/48 pass.
+- `npm run build`: pass (JS 34.41 kB gzip, CSS 9.49 kB gzip, HTML 5.78 kB gzip, PWA 19 entries / 347.85 KiB).
+- `npm run test:e2e`: 11 pass / 0 fail / 11 platform skips, including two heroes moving and firing simultaneously with shared hearts and co-op retry.
+- `npm audit --omit=dev`: 0 vulnerabilities.
+- Visual QA: 19 screenshots reviewed; hero tank clearly distinct from enemies solo and in co-op; P1/P2 separated and readable; menu/how-to/mobile layouts fit the new co-op controls.
+
+Full details: [releases/v2.5.0.md](releases/v2.5.0.md).
