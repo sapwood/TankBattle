@@ -2,6 +2,19 @@
 
 All notable changes to Tank Battle: Neon Arena are documented here. Versions follow semantic versioning where practical; the original prototype is preserved as `v1.0.0-original`.
 
+## [2.5.1] — 2026-12-30
+
+Hides local co-op on phones and tablets, since a single touch deck cannot control two tanks at once. Desktop co-op, keyboard/gamepad controls, gameplay, audio, and saves are unchanged.
+
+### Changed
+
+- **Co-op is desktop-only:** on coarse-pointer touch devices (`body.is-handheld` and `@media (pointer: coarse)`), the **2 Player Co-op** menu button, both co-op how-to rows, and the co-op tip are hidden; the button is also marked `hidden` at boot and `startCoop()` refuses to start a two-player run.
+- Package version bumped to `2.5.1`.
+
+### Verified
+
+- `npm run typecheck`: pass; 48/48 unit tests; 12/12 applicable E2E runs (new mobile assertion that co-op entry and how-to rows are hidden); production build succeeds; screenshots refreshed.
+
 ## [2.5.0] — 2026-12-30
 
 Adds local two-player co-op and gives the player's tank a distinctive hero design so players never confuse it with enemy tanks. Level layout, waves, audio, save schema, blue theme, and solo modes are unchanged.

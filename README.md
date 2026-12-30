@@ -2,7 +2,7 @@
 
 A bright, blue-candy tank arcade adventure for kids and families that runs in any modern browser, installs as an offline PWA, and plays with keyboard + mouse, gamepad, or touch.
 
-**Current release on `main`:** `v2.5.0` — adds a **2 Player Co-op** mode (two heroes on one keyboard or two gamepads, shared hearts and power-ups) and gives the player a **distinct hero tank design** (shield hull, armor fins, energy cannon, star/bolt emblem, glowing ground halo, and P1/P2 markers) that reads clearly apart from enemy tanks, on top of the bright blueberry-blue candy world, cute audio, smooth arcade handling, Endless Survival, and Daily Challenge.  
+**Current release on `main`:** `v2.5.1` — adds a **2 Player Co-op** mode (two heroes on one keyboard or two gamepads, shared hearts and power-ups; automatically hidden on phones and tablets) and gives the player a **distinct hero tank design** (shield hull, armor fins, energy cannon, star/bolt emblem, glowing ground halo, and P1/P2 markers) that reads clearly apart from enemy tanks, on top of the bright blueberry-blue candy world, cute audio, smooth arcade handling, Endless Survival, and Daily Challenge.  
 **3D track:** `feat/3d-remake` — a dedicated third-person chase-camera 3D campaign with elevation, ramps, cover, and its own missions/controls (see that branch's README).
 
 ![Tank Battle: Blueberry Blast menu](docs/screenshots/desktop-menu.png)
@@ -11,7 +11,7 @@ A bright, blue-candy tank arcade adventure for kids and families that runs in an
 
 - **12 authored arenas across 4 blue candy worlds** — Blueberry Bay, Lemon Pop Shore, Aqua Lollipop, and Starlight Soda, each fought over 3 waves (4 on boss arenas).
 - **Smooth arcade driving** — designed to feel like a great one-button WeChat game: tap a direction and the tank turns on the same frame, zooms to top speed in ~0.1 s, keeps a soft speed carry through corners, and glides to a gentle stop. Enemies stay slightly heavier so they remain readable.
-- **2 Player Co-op** — local two-player campaign on one keyboard (P1: WASD + Space/F, P2: Arrow keys + Enter) or two gamepads. Both heroes share one heart pool and all power-ups; enemies and bosses target the nearest hero. Shared score, stars, and progression carry over between co-op levels.
+- **2 Player Co-op** — local two-player campaign on one keyboard (P1: WASD + Space/F, P2: Arrow keys + Enter) or two gamepads. Both heroes share one heart pool and all power-ups; enemies and bosses target the nearest hero. Shared score, stars, and progression carry over between co-op levels. It is desktop-only: on phones and tablets the co-op menu entry and co-op how-to rows are hidden, since a single touch deck cannot drive two tanks at once.
 - **Distinct hero tank** — Player 1's blue star hero and Player 2's coral bolt hero look unmistakably different from enemies: wide shield hull with side armor fins, wide glowing treads, energy cannon with a gold muzzle ring, friendly smiling face, star/bolt emblem, twin rear thrusters, antenna beacon, rotating ground halo, and a bouncing gold star (solo) or P1/P2 pill (co-op) above the tank.
 - **Cute blue candy art** — framed by lollipop swirls, sugar clouds, sprinkles and polka dots on icy sky-blue backdrops; glossy gummy bricks, candy-cane wafer walls, swirled lollipop turrets, friendly enemy hulls with a golden crown for bosses, and a soap-bubble shield.
 - **4 boss battles** — Blueberry Bandit, Gumdrop Sphinx, Minty Machine, and Candy King arrive on the final wave with escorts, telegraphed patterns, and an enraged Sugar Rush phase.
@@ -111,7 +111,7 @@ src/
     audio.ts           Procedural Web Audio happy candy-pop music + bubbly SFX engine
     save.ts            Versioned save, daily seed/streak helpers, validation, legacy migration, reset
 tests/                 Vitest unit tests (48)
-e2e/                   Playwright desktop + mobile tests (11 definitions × 2 projects)
+e2e/                   Playwright desktop + mobile tests (12 definitions × 2 projects)
 scripts/               Icon generator, screenshot capture
 public/                Icons, favicon, robots.txt
 docs/                  Checklist, plan, testing, release notes, credits, screenshots
@@ -129,21 +129,21 @@ npm run build
 npm run test:e2e    # uses installed Chrome locally; set PLAYWRIGHT_CHANNEL=chrome if CI=true in your shell
 ```
 
-Verified for `v2.5.0`:
+Verified for `v2.5.1`:
 
 - TypeScript strict typecheck passes.
 - **48/48 unit tests** pass (levels, save/migration/daily streak, smooth arcade driving, wave flow, boss waves, two-player co-op spawning/independent driving/dual firing/shared hearts & power-ups, Endless Survival, Daily Challenge determinism and results, pickup magnet, AI telegraphs, power-ups, mines, scoring).
-- **11/11 applicable Playwright E2E runs** pass across desktop (1366×768) and mobile (390×844, touch, DPR 2) projects; the other 11 project runs are intentionally skipped per platform. Coverage includes real keyboard input, touch pointer events on the joystick/FIRE button, boss-wave arrival, **2 Player Co-op** (two heroes moving/firing at once with P1 WASD + P2 arrows, shared hearts, co-op result label, retry preserving co-op), Endless Survival run/best-score flow, Daily Challenge seeded run/best/streak flow with Share Result feedback, win/loss flows, settings persistence, progress reset, layout fit assertions, and an offline relaunch served by the PWA service worker.
-- Production build output (2026-12-30): JS 34.41 kB gzip, CSS 9.49 kB gzip, HTML 5.78 kB gzip, 6 latin woff2 font files, PWA precache 19 entries / 347.85 KiB.
+- **12/12 applicable Playwright E2E runs** pass across desktop (1366×768) and mobile (390×844, touch, DPR 2) projects; the other 12 project runs are intentionally skipped per platform. Coverage includes real keyboard input, touch pointer events on the joystick/FIRE button, boss-wave arrival, **2 Player Co-op** (two heroes moving/firing at once with P1 WASD + P2 arrows, shared hearts, co-op result label, retry preserving co-op), **mobile co-op hidden** (menu entry, how-to rows, and co-op tip absent on touch devices), Endless Survival run/best-score flow, Daily Challenge seeded run/best/streak flow with Share Result feedback, win/loss flows, settings persistence, progress reset, layout fit assertions, and an offline relaunch served by the PWA service worker.
+- Production build output (2026-12-30): JS 34.44 kB gzip, CSS 9.54 kB gzip, HTML 5.78 kB gzip, 6 latin woff2 font files, PWA precache 19 entries / 348.33 KiB.
 - `npm audit --omit=dev`: 0 production vulnerabilities.
-- Visual QA screenshots captured and reviewed (19 PNGs, including the new co-op frame and hero tank art); see [docs/TESTING.md](docs/TESTING.md) for results and [docs/releases/v2.5.0.md](docs/releases/v2.5.0.md) for the change rationale.
+- Visual QA screenshots captured and reviewed (19 PNGs, including the co-op frame, hero tank art, and updated mobile menu without co-op); see [docs/TESTING.md](docs/TESTING.md) for results and [docs/releases/v2.5.1.md](docs/releases/v2.5.1.md) for the change rationale.
 
 ## Branching and version control
 
 | Ref | Purpose |
 | --- | --- |
 | `v1.0.0-original` (tag) | The untouched original single-file prototype imported on `main`. |
-| `main` | Polished 2D blue-candy game (`v2.5.0`). Stable, published-quality build with bright blue candy/lollipop art, distinct hero tank design, 2 Player Co-op, cute audio, smooth arcade driving, juicy feedback, waves, Endless Survival, and Daily Challenge. |
+| `main` | Polished 2D blue-candy game (`v2.5.1`). Stable, published-quality build with bright blue candy/lollipop art, distinct hero tank design, desktop-only 2 Player Co-op, cute audio, smooth arcade driving, juicy feedback, waves, Endless Survival, and Daily Challenge. |
 | `feat/3d-remake` | Third-person chase-camera 3D campaign built with Three.js: elevation, ramps, cover, and its own missions and controls. |
 
 ```bash
@@ -159,6 +159,7 @@ Commit history is organized by concern (legacy move, game feature, tests/CI, doc
 - [2D plan, decisions, and rationale](docs/PLAN_2D.md) — the plan, what was built, and why each significant choice was made.
 - [3D remake plan](docs/PLAN_3D.md) — agreed scope and planned architecture for the Three.js branch.
 - [Testing and QA report](docs/TESTING.md) — strategy, test inventory, manual matrix, findings, and screenshot evidence.
+- [v2.5.1 release notes](docs/releases/v2.5.1.md)
 - [v2.5.0 release notes](docs/releases/v2.5.0.md)
 - [v2.4.0 release notes](docs/releases/v2.4.0.md)
 - [v2.3.0 release notes](docs/releases/v2.3.0.md)
@@ -182,10 +183,10 @@ Commit history is organized by concern (legacy move, game feature, tests/CI, doc
 - The code is **UNLICENSED** (proprietary) unless you choose a license before public distribution.
 - Reporting security issues: there is no backend or user data collection; static-host header hardening is included in `netlify.toml`.
 
-## Known limitations (2D v2.5.0)
+## Known limitations (2D v2.5.1)
 
 - Canvas gameplay itself is not screen-reader playable; menus and HUD expose ARIA metadata, but the core loop requires sight and pointer/keyboard/touch input.
 - Gamepad support covers stick/D-pad + A/RT + Start; menus still require keyboard or pointer.
-- 2 Player Co-op is local-only (same device) and needs a keyboard or gamepads; Endless Survival and Daily Challenge remain solo.
+- 2 Player Co-op is local-only (same device), needs a keyboard or gamepads, and is hidden on phones/tablets; Endless Survival and Daily Challenge remain solo.
 - Progress is per-device (`localStorage`); there is no cloud sync.
 - English only at launch; UI strings are centralized enough to localize later.

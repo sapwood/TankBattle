@@ -54,11 +54,19 @@ function init(): void {
     return;
   }
 
+  const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
   const isTouch =
-    window.matchMedia('(pointer: coarse)').matches ||
+    isCoarsePointer ||
     'ontouchstart' in window ||
     navigator.maxTouchPoints > 0;
+  // Phones and tablets only expose one touch deck, so local co-op is desktop-only.
+  const isHandheld = isCoarsePointer;
   document.body.classList.toggle('is-touch', isTouch);
+  document.body.classList.toggle('is-handheld', isHandheld);
+  if (isHandheld) {
+    const coopBtn = document.getElementById('btn-coop');
+    if (coopBtn) coopBtn.hidden = true;
+  }
 
   let save: SaveData = loadSave();
   let prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -300,6 +308,7 @@ function init(): void {
   }
 
   function startCoop(): void {
+    if (isHandheld) return;
     startLevel(Math.min(save.unlockedLevel, LEVELS.length - 1), 2);
   }
 

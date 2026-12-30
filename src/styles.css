@@ -2826,6 +2826,21 @@ body.is-touch .stage {
 
 /* Co-op mode */
 
+/* Phones and tablets only have one touch deck, so local co-op + its how-to rows stay desktop-only. */
+body.is-handheld .btn-coop,
+body.is-handheld .howto-coop-row,
+body.is-handheld .howto-coop-tip {
+  display: none !important;
+}
+
+@media (pointer: coarse) {
+  .btn-coop,
+  .howto-coop-row,
+  .howto-coop-tip {
+    display: none !important;
+  }
+}
+
 .btn-coop {
   background: linear-gradient(180deg, #ffffff, #fff1f4);
   border: 2px solid #ffc2cf;

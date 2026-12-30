@@ -71,7 +71,25 @@ Playwright runs the same spec file under `desktop-chrome` and `mobile-chrome`; t
 9. **Mobile portrait — controls sit below the stage and drive the tank.** `body.is-touch` applied; menu has no horizontal overflow and Play is in viewport; touch deck visible; joystick ≥110 px and FIRE ≥84 px; both sit below the stage and within the viewport; synthetic touch `pointerdown` on the joystick moves the tank right (same-frame turn + acceleration included); touch `pointerdown` on FIRE creates a bullet; pointer-up stops input; pause and resume work via real `tap()`; no horizontal overflow while playing.
 10. **Mobile landscape — stage fits the viewport and controls overlay the corners.** 844×390 viewport: HUD ≤50 px, stage fits fully in the viewport, joystick sits in the lower half of the stage, FIRE stays inside the stage bottom-right, no horizontal overflow.
 
-## Verification results (v2.5.0)
+## Verification results (v2.5.1)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Pass |
+| `npm test` | 48 passed / 0 failed |
+| `npm run build` | Pass — JS 34.44 kB gzip, CSS 9.54 kB gzip, HTML 5.78 kB gzip, PWA 19 precache entries / 348.33 KiB |
+| `npm run test:e2e` | 12 passed / 0 failed / 12 skipped (platform) |
+| Offline relaunch (in E2E) | Pass with `context.setOffline(true)` |
+| `npm audit --omit=dev` | 0 production vulnerabilities |
+| Visual QA | 19 screenshots captured and reviewed |
+
+## v2.5.1 test and visual QA notes
+
+- **New E2E test (mobile project only):** loads the menu on a 390×844 touch device, asserts `#btn-play` is visible and `#btn-coop` is hidden, opens How to Play, confirms both `.howto-coop-row` items and `.howto-coop-tip` are hidden, and asserts no console/page errors.
+- **Desktop co-op regression:** the full two-hero co-op flow (drive/fire together, shared hearts, result label, retry, quit) still passes unchanged on desktop-chrome.
+- **Visual QA:** mobile portrait menu now flows cleanly from Start Adventure to Endless Survival and Daily Challenge without a co-op card gap; mobile How to Play shows only solo controls; desktop menu, how-to, and co-op screenshots are unchanged. Hero tank art, audio, and saves are untouched.
+
+## Verification results (v2.5.0, historical)
 
 | Check | Result |
 | --- | --- |

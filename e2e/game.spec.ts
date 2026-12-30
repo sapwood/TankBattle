@@ -207,6 +207,21 @@ test.describe('Tank Battle: Blueberry Blast', () => {
     expect(errors).toEqual([]);
   });
 
+  test('mobile: hides 2 player co-op entry and how-to rows on touch devices', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Mobile touch-device test');
+
+    await page.goto('/');
+    await expect(page.locator('.screen[data-screen="menu"]')).toBeVisible();
+    await expect(page.locator('#btn-play')).toBeVisible();
+    await expect(page.locator('#btn-coop')).toBeHidden();
+
+    await page.locator('#btn-howto').click();
+    await expect(page.locator('.screen[data-screen="howto"]')).toBeVisible();
+    await expect(page.locator('.howto-coop-row')).toHaveCount(2);
+    await expect(page.locator('.howto-coop-row').first()).toBeHidden();
+    await expect(page.locator('.howto-coop-tip')).toBeHidden();
+  });
+
   test('desktop: 2 player co-op drives two heroes at once with shared hearts', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Desktop keyboard co-op test');
     const errors = await collectErrors(page);
